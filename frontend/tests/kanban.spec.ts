@@ -1,9 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 test("loads the kanban board", async ({ page }) => {
-  await page.goto("/");
+  const response = await page.goto("/");
+  expect(response?.headers()["content-type"]).toContain("text/html");
   await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
   await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
+
+  const health = await page.request.get("/api/health");
+  await expect(health).toBeOK();
+  expect(await health.json()).toEqual({ status: "ok" });
 });
 
 test("adds a card to a column", async ({ page }) => {

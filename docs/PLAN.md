@@ -32,10 +32,10 @@
 
 ## Part 3: Add in Frontend
 
-- [ ] Configure Next.js to produce a static build that FastAPI can serve at `/`.
-- [ ] Serve the existing Kanban demo from the built frontend without changing its core board behavior.
-- [ ] Update end-to-end testing so it can exercise the app served by FastAPI, not only the Next.js development server.
-- [ ] Keep or update focused unit tests for board behavior and add integration coverage for the static-site/API serving setup.
+- [x] Configure Next.js to produce a static build that FastAPI can serve at `/`.
+- [x] Serve the existing Kanban demo from the built frontend without changing its core board behavior.
+- [x] Update end-to-end testing so it can exercise the app served by FastAPI, not only the Next.js development server.
+- [x] Keep or update focused unit tests for board behavior and add integration coverage for the static-site/API serving setup.
 
 **Tests:** Run frontend lint, unit tests, and production build; start the Docker app and run browser tests against it.
 
