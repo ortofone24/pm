@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -15,9 +15,59 @@ import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { createId, initialData, moveCard, type BoardData } from "@/lib/kanban";
 
-export const KanbanBoard = () => {
-  const [board, setBoard] = useState<BoardData>(() => initialData);
+const boardStorageKey = "pm-kanban-board-v1";
+
+type KanbanBoardProps = {
+  onSignOut?: () => void;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const isBoardData = (value: unknown): value is BoardData =>
+  isRecord(value) &&
+  Array.isArray(value.columns) &&
+  value.columns.every(
+    (column) =>
+      isRecord(column) &&
+      typeof column.id === "string" &&
+      typeof column.title === "string" &&
+      Array.isArray(column.cardIds) &&
+      column.cardIds.every((cardId) => typeof cardId === "string")
+  ) &&
+  isRecord(value.cards) &&
+  Object.entries(value.cards).every(
+    ([id, card]) =>
+      isRecord(card) &&
+      card.id === id &&
+      typeof card.title === "string" &&
+      typeof card.details === "string"
+  );
+
+const loadBoard = (): BoardData => {
+  if (typeof window === "undefined") {
+    return initialData;
+  }
+
+  const savedBoard = sessionStorage.getItem(boardStorageKey);
+  if (!savedBoard) {
+    return initialData;
+  }
+
+  const parsedBoard: unknown = JSON.parse(savedBoard);
+  if (!isBoardData(parsedBoard)) {
+    throw new Error("Saved Kanban board has an invalid format.");
+  }
+  return parsedBoard;
+};
+
+export const KanbanBoard = ({ onSignOut }: KanbanBoardProps = {}) => {
+  const [board, setBoard] = useState<BoardData>(loadBoard);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
+
+  useEffect(() => {
+    sessionStorage.setItem(boardStorageKey, JSON.stringify(board));
+  }, [board]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -111,13 +161,24 @@ export const KanbanBoard = () => {
                 and capture quick notes without getting buried in settings.
               </p>
             </div>
-            <div className="rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] px-5 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">
-                Focus
-              </p>
-              <p className="mt-2 text-lg font-semibold text-[var(--primary-blue)]">
-                One board. Five columns. Zero clutter.
-              </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] px-5 py-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">
+                  Focus
+                </p>
+                <p className="mt-2 text-lg font-semibold text-[var(--primary-blue)]">
+                  One board. Five columns. Zero clutter.
+                </p>
+              </div>
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="rounded-full border border-[var(--stroke)] bg-white px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--navy-dark)] transition hover:border-[var(--primary-blue)] hover:text-[var(--primary-blue)]"
+                >
+                  Sign out
+                </button>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-4">

@@ -1,6 +1,6 @@
 # Frontend
 
-The frontend is a Next.js App Router application under `src/app/`, statically exported to `out/` for FastAPI to serve. The home page renders the client-side Kanban board. Its current board data lives in React state and is initialized from `src/lib/kanban.ts`; it is not yet connected to a backend or persistent storage.
+The frontend is a Next.js App Router application under `src/app/`, statically exported to `out/` for FastAPI to serve. The home page renders the client-side Kanban board. Board state initializes from `src/lib/kanban.ts` and is kept in `sessionStorage` for the current tab session; it is not yet connected to a backend or durable storage.
 
 ## Existing structure
 
@@ -10,7 +10,7 @@ The frontend is a Next.js App Router application under `src/app/`, statically ex
 - `src/**/*.test.ts(x)`: Vitest unit and component tests.
 - `tests/`: Playwright browser tests.
 
-The demo has five columns and supports renaming columns, adding/removing cards, and dragging cards between or within columns. Sign-in, API integration, persistence, card editing, and AI chat are not implemented yet.
+The demo has five columns and supports renaming columns, adding/removing cards, and dragging cards between or within columns. `SignInGate` checks the hardcoded MVP credentials and keeps its demo session in `sessionStorage`; this client-side gate is not API security. Backend integration, SQLite persistence, card editing, and AI chat are not implemented yet.
 
 ## Commands
 

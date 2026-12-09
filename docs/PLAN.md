@@ -6,6 +6,7 @@
 - The database schema in Part 5 must be reviewed and approved before Part 6 begins.
 - Keep the MVP local and simple: one Docker container, one board per user, and the specified hardcoded credentials and OpenRouter model.
 - Do not put the OpenRouter API key in frontend code or expose it in the built static files.
+- The demo sign-in token uses `sessionStorage` and is cleared by sign-out. Board data also uses `sessionStorage`, but remains through sign-out and reload in the same tab. Both expire with the tab session; this is temporary client-side storage, not API security or the final SQLite persistence.
 
 ## Part 1: Plan
 
@@ -43,14 +44,15 @@
 
 ## Part 4: Add a fake user sign-in experience
 
-- [ ] Add a sign-in screen that accepts only the MVP credentials `user` / `password`.
-- [ ] Show the board only after sign-in; provide a working sign-out action.
-- [ ] Decide and document the minimal session behavior that works with the static frontend and backend API before implementing it.
-- [ ] Cover successful and unsuccessful sign-in, protected board visibility, and sign-out.
+- [x] Add a sign-in screen that accepts only the MVP credentials `user` / `password`.
+- [x] Show the board only after sign-in; provide a working sign-out action.
+- [x] Decide and document the minimal session behavior that works with the static frontend and backend API before implementing it.
+- [x] Preserve board changes across sign-out, sign-in, and reload within the same tab session.
+- [x] Cover successful and unsuccessful sign-in, protected board visibility, and sign-out.
 
-**Tests:** Frontend unit/component tests and browser tests for valid credentials, invalid credentials, signed-out access, and logout.
+**Tests:** Frontend unit/component tests and browser tests for valid credentials, invalid credentials, signed-out access, logout, and board restoration during the same tab session.
 
-**Success criteria:** The unauthenticated user sees the sign-in screen; the specified credentials reveal the board; incorrect credentials do not; sign-out returns to the sign-in screen.
+**Success criteria:** The unauthenticated user sees the sign-in screen; the specified credentials reveal the board; incorrect credentials do not; sign-out returns to the sign-in screen without discarding the board's tab-session data.
 
 ## Part 5: Database modeling
 
