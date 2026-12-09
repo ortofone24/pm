@@ -1,37 +1,121 @@
-# High level steps for project
+# Project plan
 
-Part 1: Plan
+## Approval gates
 
-Enrich this document to plan out each of these parts in detail, with substeps listed out as a checklist to be checked off by the agent, and with tests and success critieria for each. Also create an AGENTS.md file inside the frontend directory that describes the existing code there. Ensure the user checks and approves the plan.
+- Part 1 must be reviewed and approved before Part 2 begins.
+- The database schema in Part 5 must be reviewed and approved before Part 6 begins.
+- Keep the MVP local and simple: one Docker container, one board per user, and the specified hardcoded credentials and OpenRouter model.
+- Do not put the OpenRouter API key in frontend code or expose it in the built static files.
 
-Part 2: Scaffolding
+## Part 1: Plan
 
-Set up the Docker infrastructure, the backend in backend/ with FastAPI, and write the start and stop scripts in the scripts/ directory. This should serve example static HTML to confirm that a 'hello world' example works running locally and also make an API call.
+- [x] Expand this plan into implementation checklists, tests, and success criteria for every part.
+- [x] Add `frontend/AGENTS.md` describing the current frontend and its test commands.
+- [x] Have the user review and approve this plan before starting Part 2.
 
-Part 3: Add in Frontend
+**Tests:** Documentation review; confirm the plan covers all requested parts and their validation.
 
-Now update so that the frontend is statically built and served, so that the app has the demo Kanban board displayed at /. Comprehensive unit and integration tests.
+**Success criteria:** The plan is actionable, the frontend guidance reflects the existing code, and the user has approved the plan.
 
-Part 4: Add in a fake user sign in experience
+## Part 2: Scaffolding
 
-Now update so that on first hitting /, you need to log in with dummy credentials ("user", "password") in order to see the Kanban, and you can log out. Comprehensive tests.
+- [x] Add a Docker build and local run configuration for the app.
+- [x] Create the FastAPI backend in `backend/`; use `uv` for Python dependency management in the container.
+- [x] Configure the container to serve a temporary Hello World page at `/` and a simple test API endpoint.
+- [x] Add start and stop scripts under `scripts/` for macOS, Windows, and Linux.
+- [x] Keep the SQLite database in a persistent local/container data location and load `OPENROUTER_API_KEY` from the project-root `.env` at runtime.
+- [x] Document the minimum build, start, stop, and smoke-test commands.
 
-Part 5: Database modeling
+**Tests:** Build the Docker image; start the container; request `/` and the test API endpoint; stop the container using each platform's script where available.
 
-Now propose a database schema for the Kanban, saving it as JSON. Document the database approach in docs/ and get user sign off.
+**Success criteria:** The app starts locally in Docker, the temporary page and API endpoint respond, the database location persists across container restarts, and scripts report startup/shutdown failures rather than silently succeeding.
 
-Part 6: Backend
+## Part 3: Add in Frontend
 
-Now add API routes to allow the backend to read and change the Kanban for a given user; test this thoroughly with backend unit tests. The database should be created if it doesn't exist.
+- [ ] Configure Next.js to produce a static build that FastAPI can serve at `/`.
+- [ ] Serve the existing Kanban demo from the built frontend without changing its core board behavior.
+- [ ] Update end-to-end testing so it can exercise the app served by FastAPI, not only the Next.js development server.
+- [ ] Keep or update focused unit tests for board behavior and add integration coverage for the static-site/API serving setup.
 
-Part 7: Frontend + Backend
+**Tests:** Run frontend lint, unit tests, and production build; start the Docker app and run browser tests against it.
 
-Now have the frontend actually use the backend API, so that the app is a proper persistent Kanban board. Test very throughly.
+**Success criteria:** The built site loads at `/` through FastAPI, displays the five-column demo board, and retains current add, remove, rename, and drag-and-drop behavior.
 
-Part 8: AI connectivity
+## Part 4: Add a fake user sign-in experience
 
-Now allow the backend to make an AI call via OpenRouter. Test connectivity with a simple "2+2" test and ensure the AI call is working.
+- [ ] Add a sign-in screen that accepts only the MVP credentials `user` / `password`.
+- [ ] Show the board only after sign-in; provide a working sign-out action.
+- [ ] Decide and document the minimal session behavior that works with the static frontend and backend API before implementing it.
+- [ ] Cover successful and unsuccessful sign-in, protected board visibility, and sign-out.
 
-Part 9: Now extend the backend call so that it always calls the AI with the JSON of the Kanban board, plus the user's question (and conversation history). The AI should respond with Structured Outputs that includes the response to the user and optionaly an update to the Kanban. Test thoroughly.
+**Tests:** Frontend unit/component tests and browser tests for valid credentials, invalid credentials, signed-out access, and logout.
 
-Part 10: Now add a beautiful sidebar widget to the UI supporting full AI chat, and allowing the LLM (as it determines) to update the Kanban based on its Structured Outputs. If the AI updates the Kanban, then the UI should refresh automatically.
+**Success criteria:** The unauthenticated user sees the sign-in screen; the specified credentials reveal the board; incorrect credentials do not; sign-out returns to the sign-in screen.
+
+## Part 5: Database modeling
+
+- [ ] Propose a JSON schema for users, a user's single board, its fixed/renamable columns, and cards.
+- [ ] Include ownership and ordering information needed to load a user's board and persist card moves.
+- [ ] Document the SQLite approach, database creation behavior, and proposed schema in `docs/`.
+- [ ] Present the proposal and obtain user approval before implementing the data model.
+
+**Tests:** Validate the proposed JSON and review that it represents one board per user, ordered columns/cards, and the required card and column fields.
+
+**Success criteria:** The schema proposal and database approach are documented and explicitly approved before Part 6 starts.
+
+## Part 6: Backend
+
+- [ ] Implement the approved SQLite schema and create/initialize the database when it does not exist.
+- [ ] Add FastAPI routes to read and update the signed-in user's board.
+- [ ] Support the board changes required by the UI: rename columns, create/edit/delete cards, and move cards.
+- [ ] Keep board ownership enforced by the authenticated user; do not allow one user's requests to read or mutate another user's board.
+- [ ] Add focused backend tests for initialization, route behavior, persistence, invalid input, and user isolation.
+
+**Tests:** Run the backend test suite against temporary SQLite databases, including a fresh-database case and requests scoped to different users.
+
+**Success criteria:** A new database is initialized automatically; API changes persist; the board can be read and modified through the API; user data is isolated.
+
+## Part 7: Frontend + Backend
+
+- [ ] Replace the frontend's in-memory-only board source with the backend API.
+- [ ] Persist board changes and load the signed-in user's board from the API.
+- [ ] Add UI support to edit a card's title and details.
+- [ ] Show clear loading and API error states without discarding local input or displaying success when a request fails.
+- [ ] Exercise the complete UI/API flow through the Docker-served application.
+
+**Tests:** Run frontend unit tests and browser integration tests against the live local backend for load, rename, add/edit/delete, move, and reload persistence.
+
+**Success criteria:** Board changes survive page reloads and container restarts; the UI reflects persisted API state and communicates API failures.
+
+## Part 8: AI connectivity
+
+- [ ] Add a backend OpenRouter client using `openai/gpt-oss-120b`.
+- [ ] Read the key from `OPENROUTER_API_KEY` on the backend only; do not log or return the key.
+- [ ] Add a minimal backend connectivity path and verify it with a `2+2` request.
+- [ ] Test request construction and provider error handling without requiring a live key in the automated test suite.
+
+**Tests:** Run mocked backend tests; with a configured key, make a manual live request and verify the response is `4`.
+
+**Success criteria:** A configured backend can call the selected OpenRouter model; missing configuration/provider failures are reported clearly; the key remains server-side.
+
+## Part 9: Structured AI board responses
+
+- [ ] Extend the AI request to include the current board JSON, the user's question, and conversation history.
+- [ ] Define and validate a structured response containing assistant text and an optional set of board changes.
+- [ ] Apply only valid, supported card/column operations and return the resulting board state to the caller.
+- [ ] Add tests for normal responses, no board changes, valid changes, malformed output, and provider errors.
+
+**Tests:** Backend unit tests with mocked provider responses, including schema validation and board-state assertions.
+
+**Success criteria:** The endpoint returns the assistant response and optional validated board update; invalid or unsupported changes are not silently accepted.
+
+## Part 10: AI chat sidebar
+
+- [ ] Add a sidebar chat interface to the board and connect it to the structured AI endpoint.
+- [ ] Send the current board and conversation history with each user question.
+- [ ] Display the assistant response and update the board automatically when a valid change is returned.
+- [ ] Cover chat submission, assistant response display, board refresh after changes, and error states.
+
+**Tests:** Frontend unit/component tests and browser integration tests using controlled AI responses; run the full relevant frontend and backend suites.
+
+**Success criteria:** A user can chat from the board; the assistant responds; returned board changes appear without a manual page refresh; failures are visible and do not report false success.
