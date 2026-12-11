@@ -9,13 +9,16 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
+from ai import (
+    AIChatRequest,
+    AIChatResponse,
+    AIResponseError,
+    apply_board_changes,
+    generate_response,
+)
 from board import Board
 from database import BoardConflict, find_user, get_board, initialize_database, save_board
-from openrouter import (
-    OpenRouterConfigurationError,
-    OpenRouterRequestError,
-    connectivity_answer,
-)
+from openrouter import OpenRouterConfigurationError, OpenRouterRequestError
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -118,17 +121,34 @@ def create_app(database_path: Path | None = None, static_dir: Path | None = None
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return BoardResponse(board=board, import_available=False)
 
-    @app.post("/api/ai/connectivity")
-    def test_openrouter_connectivity(
-        _: Annotated[int, Depends(authenticated_user)],
-    ) -> dict[str, str]:
+    @app.post("/api/ai/chat", response_model=AIChatResponse)
+    def ai_chat(
+        chat_request: AIChatRequest,
+        user_id: Annotated[int, Depends(authenticated_user)],
+    ) -> AIChatResponse:
+        board, _ = get_board(db_path, user_id)
         try:
-            answer = connectivity_answer()
+            ai_response = generate_response(
+                board, chat_request.question, chat_request.history
+            )
+            updated_board = None
+            if ai_response.board_changes:
+                updated_board = apply_board_changes(
+                    board, ai_response.board_changes
+                )
+                save_board(db_path, user_id, updated_board, importing=False)
         except OpenRouterConfigurationError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except OpenRouterRequestError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
-        return {"answer": answer}
+        except AIResponseError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        except BoardConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return AIChatResponse(
+            assistant_text=ai_response.assistant_text,
+            board=updated_board,
+        )
 
     app.mount(
         "/", StaticFiles(directory=frontend, html=True, check_dir=False), name="frontend"

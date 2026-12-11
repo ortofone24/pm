@@ -14,7 +14,9 @@ class OpenRouterRequestError(RuntimeError):
     pass
 
 
-def connectivity_answer() -> str:
+def chat_completion(
+    messages: list[dict[str, str]], *, response_format: dict[str, str] | None = None
+) -> str:
     api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
         raise OpenRouterConfigurationError("OPENROUTER_API_KEY is not configured.")
@@ -23,13 +25,13 @@ def connectivity_answer() -> str:
         with OpenAI(api_key=api_key, base_url=BASE_URL) as client:
             response = client.chat.completions.create(
                 model=MODEL,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": "What is 2 + 2? Reply with only the number.",
-                    }
-                ],
+                messages=messages,
                 temperature=0,
+                **(
+                    {"response_format": response_format}
+                    if response_format is not None
+                    else {}
+                ),
             )
     except APIError as exc:
         status_code = getattr(exc, "status_code", None)

@@ -16,16 +16,7 @@ On Windows PowerShell:
 .\scripts\stop-windows.ps1
 ```
 
-The app is available at <http://127.0.0.1:8000/>. The temporary health endpoint is <http://127.0.0.1:8000/api/health>.
-
-To manually verify the temporary OpenRouter connectivity endpoint, sign in and send a `2+2` request:
-
-```powershell
-$session = Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/auth/login" -Method Post -ContentType "application/json" -Body '{"username":"user","password":"password"}'
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/ai/connectivity" -Method Post -Headers @{ Authorization = "Bearer $($session.access_token)" }
-```
-
-The endpoint should return `answer: 4`. It requires the backend `OPENROUTER_API_KEY` from the project-root `.env` and is a temporary smoke test for Part 8.
+The app is available at <http://127.0.0.1:8000/>. The health endpoint is <http://127.0.0.1:8000/api/health>. AI chat requests use the authenticated `POST /api/ai/chat` endpoint; see [DATABASE.md](./DATABASE.md) for its request and response format.
 
 Sign in with username `user` and password `password`. The token lasts for the current tab session and expires when the backend restarts or the user signs out. Board changes are saved in SQLite and survive sign-out, closing the tab, and restarting the container.
 

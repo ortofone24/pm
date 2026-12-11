@@ -7,9 +7,14 @@ from threading import Barrier
 import pytest
 from fastapi.testclient import TestClient
 
+from ai import AIProviderResponse
 from board import INITIAL_BOARD, Board
 from database import BoardConflict, connect, get_board, save_board
 from main import create_app
+from openrouter import (
+    OpenRouterConfigurationError,
+    OpenRouterRequestError,
+)
 
 
 @pytest.fixture
@@ -79,38 +84,116 @@ def test_authentication_and_logout(client):
     assert client.get("/api/board", headers=headers).status_code == 401
 
 
-def test_openrouter_connectivity_requires_authentication_and_returns_answer(
-    client, monkeypatch
-):
-    assert client.post("/api/ai/connectivity").status_code == 401
+def test_ai_chat_requires_authentication_and_returns_response(client, monkeypatch):
+    payload = {
+        "question": "Summarize the board.",
+        "history": [{"role": "user", "content": "Hello."}],
+    }
+    assert client.post("/api/ai/chat", json=payload).status_code == 401
+    captured = {}
 
-    monkeypatch.setattr("main.connectivity_answer", lambda: "4")
-    response = client.post("/api/ai/connectivity", headers=login(client))
+    def generate(board, question, history):
+        captured["board"] = board
+        captured["question"] = question
+        captured["history"] = history
+        return AIProviderResponse(assistant_text="There are five columns.")
+
+    monkeypatch.setattr("main.generate_response", generate)
+    response = client.post("/api/ai/chat", headers=login(client), json=payload)
 
     assert response.status_code == 200
-    assert response.json() == {"answer": "4"}
+    assert response.json() == {
+        "assistant_text": "There are five columns.",
+        "board": None,
+    }
+    assert captured["board"] == INITIAL_BOARD
+    assert captured["question"] == payload["question"]
+    assert [message.model_dump() for message in captured["history"]] == payload["history"]
+    assert client.get("/api/board", headers=login(client)).json() == {
+        "board": INITIAL_BOARD.model_dump(),
+        "import_available": True,
+    }
 
 
-def test_openrouter_configuration_and_provider_errors_are_clear(client, monkeypatch):
-    from openrouter import OpenRouterConfigurationError, OpenRouterRequestError
-
+def test_ai_chat_applies_and_persists_valid_board_changes(client, monkeypatch):
     headers = login(client)
+    response_content = AIProviderResponse.model_validate(
+        {
+            "assistant_text": "I renamed the column and updated the card.",
+            "board_changes": [
+                {
+                    "operation": "rename_column",
+                    "column_id": "col-review",
+                    "title": "Ready",
+                },
+                {
+                    "operation": "update_card",
+                    "card_id": "card-1",
+                    "title": "Roadmap themes",
+                },
+            ],
+        }
+    )
+    monkeypatch.setattr("main.generate_response", lambda *_args: response_content)
+    response = client.post(
+        "/api/ai/chat",
+        headers=headers,
+        json={"question": "Rename review and update roadmap."},
+    )
 
-    def missing_key():
+    assert response.status_code == 200
+    assert response.json()["assistant_text"] == response_content.assistant_text
+    assert response.json()["board"]["columns"][3]["title"] == "Ready"
+    assert response.json()["board"]["cards"]["card-1"]["title"] == "Roadmap themes"
+    persisted = client.get("/api/board", headers=headers).json()
+    assert persisted["board"] == response.json()["board"]
+    assert persisted["import_available"] is False
+
+
+def test_ai_chat_errors_do_not_mutate_board(client, monkeypatch):
+    headers = login(client)
+    original = client.get("/api/board", headers=headers).json()
+    invalid_operations = AIProviderResponse.model_validate(
+        {
+            "assistant_text": "I updated the board.",
+            "board_changes": [
+                {
+                    "operation": "rename_column",
+                    "column_id": "col-review",
+                    "title": "Renamed",
+                },
+                {"operation": "delete_card", "card_id": "missing-card"},
+            ],
+        }
+    )
+    monkeypatch.setattr("main.generate_response", lambda *_args: invalid_operations)
+    response = client.post(
+        "/api/ai/chat", headers=headers, json={"question": "Change the board."}
+    )
+    assert response.status_code == 502
+    assert response.json()["detail"] == "AI response refers to an unknown card."
+    assert client.get("/api/board", headers=headers).json() == original
+
+    def missing_key(*_args):
         raise OpenRouterConfigurationError("OPENROUTER_API_KEY is not configured.")
 
-    monkeypatch.setattr("main.connectivity_answer", missing_key)
-    response = client.post("/api/ai/connectivity", headers=headers)
+    monkeypatch.setattr("main.generate_response", missing_key)
+    response = client.post(
+        "/api/ai/chat", headers=headers, json={"question": "Change the board."}
+    )
     assert response.status_code == 503
     assert response.json()["detail"] == "OPENROUTER_API_KEY is not configured."
 
-    def provider_failure():
-        raise OpenRouterRequestError("OpenRouter request failed.")
+    def provider_failure(*_args):
+        raise OpenRouterRequestError("OpenRouter request failed with HTTP 402.")
 
-    monkeypatch.setattr("main.connectivity_answer", provider_failure)
-    response = client.post("/api/ai/connectivity", headers=headers)
+    monkeypatch.setattr("main.generate_response", provider_failure)
+    response = client.post(
+        "/api/ai/chat", headers=headers, json={"question": "Change the board."}
+    )
     assert response.status_code == 502
-    assert response.json()["detail"] == "OpenRouter request failed."
+    assert response.json()["detail"] == "OpenRouter request failed with HTTP 402."
+    assert client.get("/api/board", headers=headers).json() == original
 
 
 def test_board_crud_and_move_preserve_order(client):

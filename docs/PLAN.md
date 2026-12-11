@@ -104,12 +104,12 @@
 
 ## Part 9: Structured AI board responses
 
-- [ ] Extend the AI request to include the current board JSON, the user's question, and conversation history.
-- [ ] Define and validate a structured response containing assistant text and an optional set of board changes.
-- [ ] Apply only valid, supported card/column operations and return the resulting board state to the caller.
-- [ ] Add tests for normal responses, no board changes, valid changes, malformed output, and provider errors.
+- [x] Extend the AI request to include the current board JSON, the user's question, and conversation history.
+- [x] Define and validate a structured response containing assistant text and an optional set of board changes.
+- [x] Apply only valid, supported card/column operations and return the resulting board state to the caller.
+- [x] Add tests for normal responses, no board changes, valid changes, malformed output, and provider errors.
 
-**Tests:** Backend unit tests with mocked provider responses, including schema validation and board-state assertions.
+**Tests:** Backend tests pass with mocked provider responses, including schema validation, malformed and unsupported changes, error responses, and persisted board-state assertions.
 
 **Success criteria:** The endpoint returns the assistant response and optional validated board update; invalid or unsupported changes are not silently accepted.
 

@@ -64,7 +64,9 @@ The backend authenticates the hardcoded account and resolves the owner from a se
 - `POST /api/auth/logout` invalidates that token. Tokens are held only in server memory and expire on logout or backend restart; restarting does not erase the board.
 - `GET /api/board` returns `{"board": {...}, "import_available": true}` for the authenticated user. `PUT /api/board` accepts the complete board JSON and returns the same response shape after saving it.
 - `POST /api/board/import` accepts the complete board JSON for the one-time browser import and returns the saved board. Import is unavailable after a successful import or normal board change.
+- `POST /api/ai/chat` accepts `{"question":"...","history":[{"role":"user","content":"..."},{"role":"assistant","content":"..."}]}`; `history` may be omitted. The backend loads the authenticated user's current board and sends it with the question and history to OpenRouter. The response is `{"assistant_text":"...","board":null}` when there are no changes, or includes the validated and saved resulting board when changes are applied. Supported changes are column rename and card create, edit, move, or delete. Invalid AI output is rejected without saving any partial changes.
 - Unauthenticated requests receive `401`, invalid data receives `422`, and a changed column identity/order or unavailable import receives `409`. No user ID can be supplied to select another user's board.
+- AI requests return `503` when `OPENROUTER_API_KEY` is not configured and `502` for provider or invalid AI responses.
 
 The frontend uses these endpoints, sends changes sequentially, and keeps unsaved changes visible with a retry option on failure. Simultaneous edits in different tabs are not merged; a later save can overwrite an earlier one.
 
