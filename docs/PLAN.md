@@ -56,10 +56,10 @@
 
 ## Part 5: Database modeling
 
-- [ ] Propose a JSON schema for users, a user's single board, its fixed/renamable columns, and cards.
-- [ ] Include ownership and ordering information needed to load a user's board and persist card moves.
-- [ ] Document the SQLite approach, database creation behavior, and proposed schema in `docs/`.
-- [ ] Present the proposal and obtain user approval before implementing the data model.
+- [x] Propose a JSON schema for users, a user's single board, its fixed/renamable columns, and cards.
+- [x] Include ownership and ordering information needed to load a user's board and persist card moves.
+- [x] Document the SQLite approach, database creation behavior, and proposed schema in `docs/`.
+- [x] Present the proposal and obtain user approval before implementing the data model.
 
 **Tests:** Validate the proposed JSON and review that it represents one board per user, ordered columns/cards, and the required card and column fields.
 
@@ -67,11 +67,11 @@
 
 ## Part 6: Backend
 
-- [ ] Implement the approved SQLite schema and create/initialize the database when it does not exist.
-- [ ] Add FastAPI routes to read and update the signed-in user's board.
-- [ ] Support the board changes required by the UI: rename columns, create/edit/delete cards, and move cards.
-- [ ] Keep board ownership enforced by the authenticated user; do not allow one user's requests to read or mutate another user's board.
-- [ ] Add focused backend tests for initialization, route behavior, persistence, invalid input, and user isolation.
+- [x] Implement the approved SQLite schema and create/initialize the database when it does not exist.
+- [x] Add FastAPI routes to read and update the signed-in user's board.
+- [x] Support the board changes required by the UI: rename columns, create/edit/delete cards, and move cards.
+- [x] Keep board ownership enforced by the authenticated user; do not allow one user's requests to read or mutate another user's board.
+- [x] Add focused backend tests for initialization, route behavior, persistence, invalid input, and user isolation.
 
 **Tests:** Run the backend test suite against temporary SQLite databases, including a fresh-database case and requests scoped to different users.
 
@@ -81,6 +81,7 @@
 
 - [ ] Replace the frontend's in-memory-only board source with the backend API.
 - [ ] Persist board changes and load the signed-in user's board from the API.
+- [ ] Import an existing board from the current tab's `sessionStorage` once into a newly initialized server board without overwriting server changes.
 - [ ] Add UI support to edit a card's title and details.
 - [ ] Show clear loading and API error states without discarding local input or displaying success when a request fails.
 - [ ] Exercise the complete UI/API flow through the Docker-served application.

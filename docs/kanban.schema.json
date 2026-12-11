@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Project management user and board",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["user", "board"],
+  "properties": {
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "username"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "username": { "type": "string", "minLength": 1 }
+      }
+    },
+    "board": { "$ref": "#/$defs/board" }
+  },
+  "$defs": {
+    "board": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["columns", "cards"],
+      "properties": {
+        "columns": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/column" }
+        },
+        "cards": {
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/card" }
+        }
+      }
+    },
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "cardIds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "cardIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "details"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "pattern": "\\S" },
+        "details": { "type": "string" }
+      }
+    }
+  }
+}
