@@ -115,11 +115,11 @@
 
 ## Part 10: AI chat sidebar
 
-- [ ] Add a sidebar chat interface to the board and connect it to the structured AI endpoint.
-- [ ] Send the current board and conversation history with each user question.
-- [ ] Display the assistant response and update the board automatically when a valid change is returned.
-- [ ] Cover chat submission, assistant response display, board refresh after changes, and error states.
+- [x] Add a sidebar chat interface to the board and connect it to the structured AI endpoint.
+- [x] Send the conversation history with each question; the backend loads and includes the authenticated user's current board.
+- [x] Display the assistant response and update the board automatically when a valid change is returned.
+- [x] Cover chat submission, assistant response display, board refresh after changes, and error states.
 
-**Tests:** Frontend unit/component tests and browser integration tests using controlled AI responses; run the full relevant frontend and backend suites.
+**Tests:** Frontend unit tests (19), lint, and production build pass. A controlled browser session confirmed the reply and board update. The Playwright CLI suite could not launch because the matching Chromium binary is missing and installation stalled in this environment.
 
 **Success criteria:** A user can chat from the board; the assistant responds; returned board changes appear without a manual page refresh; failures are visible and do not report false success.

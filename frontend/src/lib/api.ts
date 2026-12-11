@@ -11,6 +11,16 @@ type BoardResponse = {
   import_available: boolean;
 };
 
+export type ConversationMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type AIChatResponse = {
+  assistant_text: string;
+  board: BoardData | null;
+};
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -60,5 +70,19 @@ export const importBoard = (token: string, board: unknown) =>
   request<BoardResponse>(
     "/api/board/import",
     { method: "POST", body: JSON.stringify(board) },
+    token
+  );
+
+export const sendAiChat = (
+  token: string,
+  question: string,
+  history: ConversationMessage[]
+) =>
+  request<AIChatResponse>(
+    "/api/ai/chat",
+    {
+      method: "POST",
+      body: JSON.stringify({ question, history }),
+    },
     token
   );

@@ -10,7 +10,7 @@ The frontend is a Next.js App Router application under `src/app/`, statically ex
 - `src/**/*.test.ts(x)`: Vitest unit and component tests.
 - `tests/`: Playwright browser tests.
 
-The board has five columns and supports renaming columns, adding/editing/removing cards, and dragging cards between or within columns. `SignInGate` stores the backend-issued token in `sessionStorage`; `BoardWorkspace` loads, imports, and saves the board, preserving unsaved changes on errors. AI chat is not implemented yet.
+The board has five columns and supports renaming columns, adding/editing/removing cards, and dragging cards between or within columns. `SignInGate` stores the backend-issued token in `sessionStorage`; `BoardWorkspace` loads, imports, and saves the board, preserving unsaved changes on errors. The AI sidebar sends the conversation history to the backend and applies returned board updates.
 
 ## Commands
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AIChatSidebar } from "@/components/AIChatSidebar";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { ApiError, getBoard, importBoard, login, saveBoard } from "@/lib/api";
 import type { BoardData } from "@/lib/kanban";
@@ -31,6 +32,8 @@ export const BoardWorkspace = ({
   );
   const [saveError, setSaveError] = useState("");
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [boardRevision, setBoardRevision] = useState(0);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [reauthenticating, setReauthenticating] = useState(false);
@@ -126,6 +129,12 @@ export const BoardWorkspace = ({
     if (saveStatus !== "error") void flush();
   };
 
+  const handleAiBoardUpdate = (next: BoardData) => {
+    setBoard(next);
+    setServerBoard(next);
+    setBoardRevision((revision) => revision + 1);
+  };
+
   const handleReauthenticate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setReauthenticating(true);
@@ -218,11 +227,21 @@ export const BoardWorkspace = ({
           )}
         </div>
       )}
-      <KanbanBoard
-        initialBoard={board}
-        onBoardChange={handleBoardChange}
-        onSignOut={onSignOut}
-        signOutDisabled={saveStatus !== "saved" || signingOut}
+      <div inert={aiBusy}>
+        <KanbanBoard
+          key={boardRevision}
+          initialBoard={board}
+          onBoardChange={handleBoardChange}
+          onSignOut={onSignOut}
+          signOutDisabled={saveStatus !== "saved" || signingOut || aiBusy}
+        />
+      </div>
+      <AIChatSidebar
+        token={token}
+        disabled={saveStatus !== "saved"}
+        onBusyChange={setAiBusy}
+        onBoardUpdate={handleAiBoardUpdate}
+        onSessionExpired={onSessionExpired}
       />
     </>
   );

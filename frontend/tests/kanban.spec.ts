@@ -79,6 +79,39 @@ test("loads the kanban board", async ({ page }) => {
   expect(await health.json()).toEqual({ status: "ok" });
 });
 
+test("AI chat displays a controlled reply and applies its board update", async ({
+  page,
+}) => {
+  const updatedBoard = structuredClone(initialData);
+  updatedBoard.columns[0].title = "AI Prioritized";
+  await page.route("**/api/ai/chat", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      question: "Rename the first column.",
+      history: [],
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        assistant_text: "I renamed the first column.",
+        board: updatedBoard,
+      }),
+    });
+  });
+
+  await signIn(page);
+  await page.getByRole("button", { name: "Open AI assistant" }).click();
+  await page
+    .getByLabel("Message AI assistant")
+    .fill("Rename the first column.");
+  await page.getByRole("button", { name: "Send" }).click();
+
+  await expect(page.getByText("I renamed the first column.")).toBeVisible();
+  await expect(page.getByLabel("Column title").first()).toHaveValue(
+    "AI Prioritized"
+  );
+});
+
 test("adds a card to a column", async ({ page }) => {
   await signIn(page);
   const firstColumn = page.locator('[data-testid^="column-"]').first();
