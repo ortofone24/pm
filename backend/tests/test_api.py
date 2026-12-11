@@ -79,6 +79,40 @@ def test_authentication_and_logout(client):
     assert client.get("/api/board", headers=headers).status_code == 401
 
 
+def test_openrouter_connectivity_requires_authentication_and_returns_answer(
+    client, monkeypatch
+):
+    assert client.post("/api/ai/connectivity").status_code == 401
+
+    monkeypatch.setattr("main.connectivity_answer", lambda: "4")
+    response = client.post("/api/ai/connectivity", headers=login(client))
+
+    assert response.status_code == 200
+    assert response.json() == {"answer": "4"}
+
+
+def test_openrouter_configuration_and_provider_errors_are_clear(client, monkeypatch):
+    from openrouter import OpenRouterConfigurationError, OpenRouterRequestError
+
+    headers = login(client)
+
+    def missing_key():
+        raise OpenRouterConfigurationError("OPENROUTER_API_KEY is not configured.")
+
+    monkeypatch.setattr("main.connectivity_answer", missing_key)
+    response = client.post("/api/ai/connectivity", headers=headers)
+    assert response.status_code == 503
+    assert response.json()["detail"] == "OPENROUTER_API_KEY is not configured."
+
+    def provider_failure():
+        raise OpenRouterRequestError("OpenRouter request failed.")
+
+    monkeypatch.setattr("main.connectivity_answer", provider_failure)
+    response = client.post("/api/ai/connectivity", headers=headers)
+    assert response.status_code == 502
+    assert response.json()["detail"] == "OpenRouter request failed."
+
+
 def test_board_crud_and_move_preserve_order(client):
     headers = login(client)
     board = client.get("/api/board", headers=headers).json()["board"]

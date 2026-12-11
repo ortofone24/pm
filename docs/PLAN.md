@@ -92,12 +92,13 @@
 
 ## Part 8: AI connectivity
 
-- [ ] Add a backend OpenRouter client using `openai/gpt-oss-120b`.
-- [ ] Read the key from `OPENROUTER_API_KEY` on the backend only; do not log or return the key.
-- [ ] Add a minimal backend connectivity path and verify it with a `2+2` request.
-- [ ] Test request construction and provider error handling without requiring a live key in the automated test suite.
+- [x] Add a backend OpenRouter client using `openai/gpt-oss-120b`.
+- [x] Read the key from `OPENROUTER_API_KEY` on the backend only; do not log or return the key.
+- [x] Add a temporary backend connectivity path.
+- [x] With a configured key, verify the connectivity path with a `2+2` request.
+- [x] Test request construction and provider error handling without requiring a live key in the automated test suite.
 
-**Tests:** Run mocked backend tests; with a configured key, make a manual live request and verify the response is `4`.
+**Tests:** Mocked backend tests pass; the manual live request returned `4`.
 
 **Success criteria:** A configured backend can call the selected OpenRouter model; missing configuration/provider failures are reported clearly; the key remains server-side.
 

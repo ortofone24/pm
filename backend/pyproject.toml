@@ -5,6 +5,7 @@ description = "FastAPI backend for the local project management MVP"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi",
+    "openai>=3.66.0",
     "uvicorn[standard]",
 ]
 

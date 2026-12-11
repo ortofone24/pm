@@ -11,6 +11,11 @@ from pydantic import BaseModel, ConfigDict
 
 from board import Board
 from database import BoardConflict, find_user, get_board, initialize_database, save_board
+from openrouter import (
+    OpenRouterConfigurationError,
+    OpenRouterRequestError,
+    connectivity_answer,
+)
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -112,6 +117,18 @@ def create_app(database_path: Path | None = None, static_dir: Path | None = None
         except BoardConflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return BoardResponse(board=board, import_available=False)
+
+    @app.post("/api/ai/connectivity")
+    def test_openrouter_connectivity(
+        _: Annotated[int, Depends(authenticated_user)],
+    ) -> dict[str, str]:
+        try:
+            answer = connectivity_answer()
+        except OpenRouterConfigurationError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except OpenRouterRequestError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return {"answer": answer}
 
     app.mount(
         "/", StaticFiles(directory=frontend, html=True, check_dir=False), name="frontend"
