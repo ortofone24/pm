@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { initialData } from "../src/lib/kanban";
 
 const signIn = async (page: Page) => {
   await page.goto("/");
@@ -7,6 +8,22 @@ const signIn = async (page: Page) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
 };
+
+test("imports an old tab board into an untouched server board", async ({ page }) => {
+  const legacy = structuredClone(initialData);
+  legacy.columns[0].title = "Imported Backlog";
+  await page.addInitScript((board) => {
+    if (!sessionStorage.getItem("legacy-test-initialized")) {
+      sessionStorage.setItem("pm-kanban-board-v1", JSON.stringify(board));
+      sessionStorage.setItem("legacy-test-initialized", "true");
+    }
+  }, legacy);
+  await signIn(page);
+  await expect(page.getByLabel("Column title").first()).toHaveValue("Imported Backlog");
+  await page.reload();
+  await expect(page.getByLabel("Column title").first()).toHaveValue("Imported Backlog");
+  expect(await page.evaluate(() => sessionStorage.getItem("pm-kanban-board-v1"))).toBeNull();
+});
 
 test("requires valid credentials, restores the tab session, and signs out", async ({
   page,
@@ -70,11 +87,20 @@ test("adds a card to a column", async ({ page }) => {
   await firstColumn.getByPlaceholder("Details").fill("Added via e2e.");
   await firstColumn.getByRole("button", { name: /add card/i }).click();
   await expect(firstColumn.getByText("Playwright card")).toBeVisible();
+  const card = firstColumn.locator('[data-testid^="card-"]').filter({ hasText: "Playwright card" });
+  await card.getByRole("button", { name: "Edit Playwright card", exact: true }).click();
+  await firstColumn.getByLabel("Card title").fill("Edited card");
+  await firstColumn.getByLabel("Details").fill("Saved details");
+  await firstColumn.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  await page.reload();
+  await expect(firstColumn.getByText("Edited card")).toBeVisible();
+  await expect(firstColumn.getByText("Saved details")).toBeVisible();
 });
 
-test("moves a card between columns", async ({ page }) => {
+test("keeps a moved card after signing out and in", async ({ page }) => {
   await signIn(page);
-  const card = page.getByTestId("card-card-1");
+  const card = page.getByTestId("column-col-backlog").getByTestId("card-card-1");
   const targetColumn = page.getByTestId("column-col-review");
   const cardBox = await card.boundingBox();
   const columnBox = await targetColumn.boundingBox();
@@ -94,4 +120,18 @@ test("moves a card between columns", async ({ page }) => {
   );
   await page.mouse.up();
   await expect(targetColumn.getByTestId("card-card-1")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByLabel("Username").fill("user");
+  await page.getByLabel("Password").fill("password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(targetColumn.getByTestId("card-card-1")).toBeVisible();
+
+  const context = page.context();
+  await page.close();
+  const newTab = await context.newPage();
+  await signIn(newTab);
+  await expect(
+    newTab.getByTestId("column-col-review").getByTestId("card-card-1")
+  ).toBeVisible();
 });

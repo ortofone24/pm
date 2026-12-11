@@ -6,7 +6,7 @@
 - The database schema in Part 5 must be reviewed and approved before Part 6 begins.
 - Keep the MVP local and simple: one Docker container, one board per user, and the specified hardcoded credentials and OpenRouter model.
 - Do not put the OpenRouter API key in frontend code or expose it in the built static files.
-- The demo sign-in token uses `sessionStorage` and is cleared by sign-out. Board data also uses `sessionStorage`, but remains through sign-out and reload in the same tab. Both expire with the tab session; this is temporary client-side storage, not API security or the final SQLite persistence.
+- The backend-issued sign-in token uses `sessionStorage` and is cleared by sign-out or rejected after a backend restart. Board data is stored in SQLite and persists independently of the browser session.
 
 ## Part 1: Plan
 
@@ -79,12 +79,12 @@
 
 ## Part 7: Frontend + Backend
 
-- [ ] Replace the frontend's in-memory-only board source with the backend API.
-- [ ] Persist board changes and load the signed-in user's board from the API.
-- [ ] Import an existing board from the current tab's `sessionStorage` once into a newly initialized server board without overwriting server changes.
-- [ ] Add UI support to edit a card's title and details.
-- [ ] Show clear loading and API error states without discarding local input or displaying success when a request fails.
-- [ ] Exercise the complete UI/API flow through the Docker-served application.
+- [x] Replace the frontend's in-memory-only board source with the backend API.
+- [x] Persist board changes and load the signed-in user's board from the API.
+- [x] Import an existing board from the current tab's `sessionStorage` once into a newly initialized server board without overwriting server changes.
+- [x] Add UI support to edit a card's title and details.
+- [x] Show clear loading and API error states without discarding local input or displaying success when a request fails.
+- [x] Exercise the complete UI/API flow through the Docker-served application.
 
 **Tests:** Run frontend unit tests and browser integration tests against the live local backend for load, rename, add/edit/delete, move, and reload persistence.
 

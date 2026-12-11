@@ -1,6 +1,6 @@
 # SQLite and Kanban data proposal
 
-Status: backend implemented; frontend integration remains in Part 7.
+Status: implemented.
 
 ## Storage model
 
@@ -51,12 +51,12 @@ The backend validates the whole board before saving it. A change to a board, inc
 - On backend startup, create the database and tables if absent; initialize the `user` account and its board with the existing five-column demo only if they do not already exist. Repeated starts must not overwrite data; initialization is transactional.
 - If an existing database cannot be read or initialized, report the error rather than resetting it.
 - Board data survives reload, sign-out, browser and container restarts. A new browser tab can load the same server-side board after signing in.
-- In Part 7, a board in the current tab's `sessionStorage` is automatically imported once after sign-in into a newly initialized server board. Keep the existing tab open until that transition: the server cannot access another tab's session storage.
+- A board in the current tab's `sessionStorage` is automatically imported once after sign-in into a newly initialized server board. Keep the existing tab open until that transition: the server cannot access another tab's session storage.
 - `import_available` allows this import only before the server-side board has been changed. Import checks the flag, validates and writes the board, and clears the flag in one transaction. Any normal board modification also clears the flag in its transaction, so an import cannot overwrite later server changes. A failed import leaves the browser data intact and reports the error.
 
 ## Authentication and ownership
 
-The current browser-only `sessionStorage` sign-in is a UI demo and cannot authorize API access. Before board routes are exposed, the backend must authenticate the hardcoded account and resolve the owner from a server-verified session, never from a client-supplied user ID. Board queries and mutations must be scoped to that owner. The database structure supports multiple users later, but the MVP does not add user registration or multi-user login.
+The backend authenticates the hardcoded account and resolves the owner from a server-verified session, never from a client-supplied user ID. Board queries and mutations are scoped to that owner. The database structure supports multiple users later, but the MVP does not add user registration or multi-user login.
 
 ## Backend API
 
@@ -66,6 +66,6 @@ The current browser-only `sessionStorage` sign-in is a UI demo and cannot author
 - `POST /api/board/import` accepts the complete board JSON for the one-time browser import and returns the saved board. Import is unavailable after a successful import or normal board change.
 - Unauthenticated requests receive `401`, invalid data receives `422`, and a changed column identity/order or unavailable import receives `409`. No user ID can be supplied to select another user's board.
 
-The current frontend still uses its browser-only login and tab storage; it does not call these endpoints yet. Part 7 will integrate it and replace temporary storage.
+The frontend uses these endpoints, sends changes sequentially, and keeps unsaved changes visible with a retry option on failure. Simultaneous edits in different tabs are not merged; a later save can overwrite an earlier one.
 
 Run backend tests from `backend/` with `uv run python -m pytest -q`. They use temporary databases and cover initialization, repeated startup, validation, ordered updates, rollback, persistence, authentication, user isolation, and competing imports.

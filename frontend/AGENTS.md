@@ -1,6 +1,6 @@
 # Frontend
 
-The frontend is a Next.js App Router application under `src/app/`, statically exported to `out/` for FastAPI to serve. The home page renders the client-side Kanban board. Board state initializes from `src/lib/kanban.ts` and is kept in `sessionStorage` for the current tab session; it is not yet connected to a backend or durable storage.
+The frontend is a Next.js App Router application under `src/app/`, statically exported to `out/` for FastAPI to serve. The home page signs in through the backend and loads the user's board from SQLite through the API.
 
 ## Existing structure
 
@@ -10,7 +10,7 @@ The frontend is a Next.js App Router application under `src/app/`, statically ex
 - `src/**/*.test.ts(x)`: Vitest unit and component tests.
 - `tests/`: Playwright browser tests.
 
-The demo has five columns and supports renaming columns, adding/removing cards, and dragging cards between or within columns. `SignInGate` checks the hardcoded MVP credentials and keeps its demo session in `sessionStorage`; this client-side gate is not API security. Backend integration, SQLite persistence, card editing, and AI chat are not implemented yet.
+The board has five columns and supports renaming columns, adding/editing/removing cards, and dragging cards between or within columns. `SignInGate` stores the backend-issued token in `sessionStorage`; `BoardWorkspace` loads, imports, and saves the board, preserving unsaved changes on errors. AI chat is not implemented yet.
 
 ## Commands
 
@@ -20,9 +20,9 @@ Run these from `frontend/`:
 - `npm run build` — produce the static site in `out/`.
 - `npm run lint` — run ESLint.
 - `npm run test:unit` — run Vitest tests.
-- `npm run test:e2e` — run Playwright tests against the static build served by FastAPI; the config builds the site and starts the backend.
+- `npm run test:e2e` — run Playwright tests against the static build served by FastAPI with a temporary SQLite database.
 - `npx playwright install chromium` — install the browser required for the first end-to-end test run.
-- `PLAYWRIGHT_BASE_URL=http://127.0.0.1:8000 npm run test:e2e` — run browser tests against an already-running Docker app instead of starting a local server.
+- `PLAYWRIGHT_BASE_URL=http://127.0.0.1:8000 npm run test:e2e` — run browser tests against an already-running Docker app; use an isolated test instance because tests modify its board.
 - `npm run test:all` — run unit and end-to-end tests.
 
 Use the repository-level Docker/FastAPI setup for checks that need to verify the production static frontend served by the backend.

@@ -18,9 +18,9 @@ On Windows PowerShell:
 
 The app is available at <http://127.0.0.1:8000/>. The temporary health endpoint is <http://127.0.0.1:8000/api/health>.
 
-Sign in with username `user` and password `password`. The demo login survives page reloads in the current tab and is cleared by signing out. Board changes are kept in `sessionStorage`, so they survive reloads and signing out/in during that tab session; closing the tab clears them. This is temporary client-side storage, not a security boundary or the final SQLite persistence.
+Sign in with username `user` and password `password`. The token lasts for the current tab session and expires when the backend restarts or the user signs out. Board changes are saved in SQLite and survive sign-out, closing the tab, and restarting the container.
 
-The backend now initializes SQLite and exposes authenticated board endpoints, but the frontend does not use them yet. See [DATABASE.md](./DATABASE.md) for the API and test command.
+On first sign-in, a board saved by the old frontend in the same tab's `sessionStorage` is imported if the server board has not been changed. If it cannot be imported, the old tab data is kept and a message is shown. See [DATABASE.md](./DATABASE.md) for details.
 
 From `frontend/`, run the browser tests against the production static frontend served locally by FastAPI:
 
@@ -32,6 +32,8 @@ npm run test:e2e
 The browser install is needed once per development environment.
 
 To run them against an already-started Docker app instead:
+
+Use an isolated test instance: the browser tests modify its board.
 
 ```sh
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8000 npm run test:e2e

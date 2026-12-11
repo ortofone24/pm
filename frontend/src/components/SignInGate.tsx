@@ -1,9 +1,15 @@
 "use client";
 
-import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { KanbanBoard } from "@/components/KanbanBoard";
+import {
+  useCallback,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
+import { BoardWorkspace } from "@/components/BoardWorkspace";
+import { ApiError, login, logout } from "@/lib/api";
 
-const sessionKey = "pm-kanban-authenticated";
+const sessionKey = "pm-kanban-token";
 const sessionChangeEvent = "pm-kanban-session-change";
 
 const subscribeToSession = (onChange: () => void) => {
@@ -11,12 +17,12 @@ const subscribeToSession = (onChange: () => void) => {
   return () => window.removeEventListener(sessionChangeEvent, onChange);
 };
 
-const getSessionSnapshot = () => sessionStorage.getItem(sessionKey) === "true";
-const getServerSnapshot = () => false;
+const getSessionSnapshot = () => sessionStorage.getItem(sessionKey);
+const getServerSnapshot = () => null;
 
-const updateSession = (signedIn: boolean) => {
-  if (signedIn) {
-    sessionStorage.setItem(sessionKey, "true");
+const updateSession = (token: string | null) => {
+  if (token) {
+    sessionStorage.setItem(sessionKey, token);
   } else {
     sessionStorage.removeItem(sessionKey);
   }
@@ -24,7 +30,7 @@ const updateSession = (signedIn: boolean) => {
 };
 
 export const SignInGate = () => {
-  const isSignedIn = useSyncExternalStore(
+  const token = useSyncExternalStore(
     subscribeToSession,
     getSessionSnapshot,
     getServerSnapshot
@@ -32,28 +38,71 @@ export const SignInGate = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSessionExpired = useCallback(() => {
+    updateSession(null);
+    setError("Your session expired. Please sign in again.");
+  }, []);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    if (username !== "user" || password !== "password") {
-      setError("Incorrect username or password.");
-      return;
+    setBusy(true);
+    try {
+      const newToken = await login(username, password);
+      updateSession(newToken);
+      setPassword("");
+      setError("");
+    } catch (error) {
+      setError(
+        error instanceof ApiError && error.status === 401
+          ? "Incorrect username or password."
+          : error instanceof Error
+            ? error.message
+            : "Unable to sign in."
+      );
+    } finally {
+      setBusy(false);
     }
-
-    updateSession(true);
-    setError("");
   };
 
-  const handleSignOut = () => {
-    updateSession(false);
-    setUsername("");
-    setPassword("");
-    setError("");
+  const handleSignOut = async () => {
+    if (!token) return;
+    setBusy(true);
+    try {
+      await logout(token);
+      updateSession(null);
+      setUsername("");
+      setPassword("");
+      setError("");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleSessionExpired();
+      } else {
+        setError(error instanceof Error ? error.message : "Unable to sign out.");
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (isSignedIn) {
-    return <KanbanBoard onSignOut={handleSignOut} />;
+  if (token) {
+    return (
+      <>
+        {error && (
+          <p role="alert" className="p-4 text-red-700">
+            {error}
+          </p>
+        )}
+        <BoardWorkspace
+          token={token}
+          onTokenChanged={updateSession}
+          onSessionExpired={handleSessionExpired}
+          onSignOut={() => void handleSignOut()}
+          signingOut={busy}
+        />
+      </>
+    );
   }
 
   return (
@@ -119,7 +168,8 @@ export const SignInGate = () => {
 
           <button
             type="submit"
-            className="w-full rounded-full bg-[var(--secondary-purple)] px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white transition hover:brightness-110"
+            disabled={busy}
+            className="w-full rounded-full bg-[var(--secondary-purple)] px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:opacity-50"
           >
             Sign in
           </button>

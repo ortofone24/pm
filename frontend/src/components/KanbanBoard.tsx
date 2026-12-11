@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -15,59 +15,29 @@ import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { createId, initialData, moveCard, type BoardData } from "@/lib/kanban";
 
-const boardStorageKey = "pm-kanban-board-v1";
-
 type KanbanBoardProps = {
   onSignOut?: () => void;
+  initialBoard?: BoardData;
+  onBoardChange?: (board: BoardData) => void;
+  signOutDisabled?: boolean;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-const isBoardData = (value: unknown): value is BoardData =>
-  isRecord(value) &&
-  Array.isArray(value.columns) &&
-  value.columns.every(
-    (column) =>
-      isRecord(column) &&
-      typeof column.id === "string" &&
-      typeof column.title === "string" &&
-      Array.isArray(column.cardIds) &&
-      column.cardIds.every((cardId) => typeof cardId === "string")
-  ) &&
-  isRecord(value.cards) &&
-  Object.entries(value.cards).every(
-    ([id, card]) =>
-      isRecord(card) &&
-      card.id === id &&
-      typeof card.title === "string" &&
-      typeof card.details === "string"
-  );
-
-const loadBoard = (): BoardData => {
-  if (typeof window === "undefined") {
-    return initialData;
-  }
-
-  const savedBoard = sessionStorage.getItem(boardStorageKey);
-  if (!savedBoard) {
-    return initialData;
-  }
-
-  const parsedBoard: unknown = JSON.parse(savedBoard);
-  if (!isBoardData(parsedBoard)) {
-    throw new Error("Saved Kanban board has an invalid format.");
-  }
-  return parsedBoard;
-};
-
-export const KanbanBoard = ({ onSignOut }: KanbanBoardProps = {}) => {
-  const [board, setBoard] = useState<BoardData>(loadBoard);
+export const KanbanBoard = ({
+  onSignOut,
+  initialBoard = initialData,
+  onBoardChange,
+  signOutDisabled = false,
+}: KanbanBoardProps = {}) => {
+  const [board, setBoard] = useState<BoardData>(initialBoard);
+  const boardRef = useRef(board);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
 
-  useEffect(() => {
-    sessionStorage.setItem(boardStorageKey, JSON.stringify(board));
-  }, [board]);
+  const updateBoard = (update: (previous: BoardData) => BoardData) => {
+    const next = update(boardRef.current);
+    boardRef.current = next;
+    setBoard(next);
+    onBoardChange?.(next);
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -89,14 +59,14 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps = {}) => {
       return;
     }
 
-    setBoard((prev) => ({
+    updateBoard((prev) => ({
       ...prev,
       columns: moveCard(prev.columns, active.id as string, over.id as string),
     }));
   };
 
   const handleRenameColumn = (columnId: string, title: string) => {
-    setBoard((prev) => ({
+    updateBoard((prev) => ({
       ...prev,
       columns: prev.columns.map((column) =>
         column.id === columnId ? { ...column, title } : column
@@ -106,7 +76,7 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps = {}) => {
 
   const handleAddCard = (columnId: string, title: string, details: string) => {
     const id = createId("card");
-    setBoard((prev) => ({
+    updateBoard((prev) => ({
       ...prev,
       cards: {
         ...prev.cards,
@@ -121,7 +91,7 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps = {}) => {
   };
 
   const handleDeleteCard = (columnId: string, cardId: string) => {
-    setBoard((prev) => {
+    updateBoard((prev) => {
       return {
         ...prev,
         cards: Object.fromEntries(
@@ -137,6 +107,16 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps = {}) => {
         ),
       };
     });
+  };
+
+  const handleEditCard = (cardId: string, title: string, details: string) => {
+    updateBoard((prev) => ({
+      ...prev,
+      cards: {
+        ...prev.cards,
+        [cardId]: { ...prev.cards[cardId], title, details },
+      },
+    }));
   };
 
   const activeCard = activeCardId ? cardsById[activeCardId] : null;
@@ -174,7 +154,8 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps = {}) => {
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="rounded-full border border-[var(--stroke)] bg-white px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--navy-dark)] transition hover:border-[var(--primary-blue)] hover:text-[var(--primary-blue)]"
+                  disabled={signOutDisabled}
+                  className="rounded-full border border-[var(--stroke)] bg-white px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--navy-dark)] transition hover:border-[var(--primary-blue)] hover:text-[var(--primary-blue)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Sign out
                 </button>
@@ -209,6 +190,7 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps = {}) => {
                 onRename={handleRenameColumn}
                 onAddCard={handleAddCard}
                 onDeleteCard={handleDeleteCard}
+                onEditCard={handleEditCard}
               />
             ))}
           </section>

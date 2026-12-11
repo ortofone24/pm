@@ -47,4 +47,18 @@ describe("KanbanBoard", () => {
 
     expect(within(column).queryByText("New card")).not.toBeInTheDocument();
   });
+
+  it("edits a card's title and details", async () => {
+    const user = userEvent.setup();
+    render(<KanbanBoard />);
+    const card = screen.getByTestId("card-card-1");
+    await user.click(within(card).getByRole("button", { name: "Edit Align roadmap themes" }));
+    await user.clear(within(card).getByLabelText("Card title"));
+    await user.type(within(card).getByLabelText("Card title"), "Revised task");
+    await user.clear(within(card).getByLabelText("Details"));
+    await user.type(within(card).getByLabelText("Details"), "Revised notes");
+    await user.click(within(card).getByRole("button", { name: "Save" }));
+    expect(within(card).getByText("Revised task")).toBeInTheDocument();
+    expect(within(card).getByText("Revised notes")).toBeInTheDocument();
+  });
 });
