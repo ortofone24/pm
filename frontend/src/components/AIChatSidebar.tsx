@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
   sendAiChat,
@@ -8,11 +8,57 @@ import {
 } from "@/lib/api";
 import type { BoardData } from "@/lib/kanban";
 
+const chatStorageKey = "pm-ai-chat-v1";
+
+type StoredChat = {
+  messages: ConversationMessage[];
+  question: string;
+};
+
+const isStoredChat = (value: unknown): value is StoredChat =>
+  typeof value === "object" &&
+  value !== null &&
+  "messages" in value &&
+  Array.isArray(value.messages) &&
+  value.messages.every(
+    (message) =>
+      typeof message === "object" &&
+      message !== null &&
+      "role" in message &&
+      (message.role === "user" || message.role === "assistant") &&
+      "content" in message &&
+      typeof message.content === "string" &&
+      message.content.length <= 4000
+  ) &&
+  "question" in value &&
+  typeof value.question === "string" &&
+  value.question.length <= 2000;
+
+const loadChat = (): StoredChat => {
+  if (typeof window === "undefined") return { messages: [], question: "" };
+  const saved = sessionStorage.getItem(chatStorageKey);
+  if (!saved) return { messages: [], question: "" };
+  try {
+    const parsed: unknown = JSON.parse(saved);
+    if (isStoredChat(parsed)) {
+      return {
+        messages: parsed.messages.slice(-20),
+        question: parsed.question,
+      };
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  sessionStorage.removeItem(chatStorageKey);
+  return { messages: [], question: "" };
+};
+
 type Props = {
   token: string;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
-  onBoardUpdate: (board: BoardData) => void;
+  onBoardUpdate: (board: BoardData, revision: number) => void;
+  onBoardConflict: () => void;
   onSessionExpired: () => void;
 };
 
@@ -21,13 +67,21 @@ export const AIChatSidebar = ({
   disabled,
   onBusyChange,
   onBoardUpdate,
+  onBoardConflict,
   onSessionExpired,
 }: Props) => {
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [question, setQuestion] = useState("");
+  const [chat, setChat] = useState(loadChat);
+  const { messages, question } = chat;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    sessionStorage.setItem(
+      chatStorageKey,
+      JSON.stringify({ messages: messages.slice(-20), question })
+    );
+  }, [messages, question]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -37,18 +91,33 @@ export const AIChatSidebar = ({
     setBusy(true);
     onBusyChange(true);
     setError("");
+    sessionStorage.setItem(
+      chatStorageKey,
+      JSON.stringify({ messages: messages.slice(-20), question: currentQuestion })
+    );
     try {
       const response = await sendAiChat(token, currentQuestion, messages);
-      setMessages((current) => [
-        ...current,
-        { role: "user", content: currentQuestion },
-        { role: "assistant", content: response.assistant_text },
-      ]);
-      if (response.board) onBoardUpdate(response.board);
-      setQuestion("");
+      const nextMessages: ConversationMessage[] = [
+        ...messages,
+        { role: "user" as const, content: currentQuestion },
+        { role: "assistant" as const, content: response.assistant_text },
+      ].slice(-20);
+      setChat({ messages: nextMessages, question: "" });
+      sessionStorage.setItem(
+        chatStorageKey,
+        JSON.stringify({ messages: nextMessages, question: "" })
+      );
+      if (response.board && response.revision !== null) {
+        onBoardUpdate(response.board, response.revision);
+      }
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
         onSessionExpired();
+      } else if (requestError instanceof ApiError && requestError.status === 409) {
+        setError(
+          "The board changed while the AI request was running. The current board has been reloaded; review it before retrying."
+        );
+        onBoardConflict();
       } else {
         setError(
           requestError instanceof Error
@@ -85,6 +154,9 @@ export const AIChatSidebar = ({
               <h2 className="font-display text-lg font-semibold">AI assistant</h2>
               <p className="text-xs text-[var(--gray-text)]">
                 Ask about your board or request changes.
+              </p>
+              <p className="text-xs text-[var(--gray-text)]">
+                Your board and conversation are sent to OpenRouter.
               </p>
             </div>
             <button
@@ -150,7 +222,10 @@ export const AIChatSidebar = ({
             <textarea
               id="ai-chat-question"
               value={question}
-              onChange={(event) => setQuestion(event.target.value)}
+              maxLength={2000}
+              onChange={(event) =>
+                setChat((current) => ({ ...current, question: event.target.value }))
+              }
               placeholder="Ask a question or request a change..."
               rows={3}
               disabled={busy}

@@ -9,6 +9,7 @@ export class ApiError extends Error {
 type BoardResponse = {
   board: BoardData;
   import_available: boolean;
+  revision: number;
 };
 
 export type ConversationMessage = {
@@ -19,6 +20,7 @@ export type ConversationMessage = {
 export type AIChatResponse = {
   assistant_text: string;
   board: BoardData | null;
+  revision: number | null;
 };
 
 async function request<T>(
@@ -59,10 +61,14 @@ export const logout = (token: string) =>
 export const getBoard = (token: string) =>
   request<BoardResponse>("/api/board", {}, token);
 
-export const saveBoard = (token: string, board: BoardData) =>
+export const saveBoard = (token: string, board: BoardData, revision: number) =>
   request<BoardResponse>(
     "/api/board",
-    { method: "PUT", body: JSON.stringify(board) },
+    {
+      method: "PUT",
+      body: JSON.stringify(board),
+      headers: { "X-Board-Revision": String(revision) },
+    },
     token
   );
 
@@ -73,6 +79,8 @@ export const importBoard = (token: string, board: unknown) =>
     token
   );
 
+const maxHistoryMessages = 10;
+
 export const sendAiChat = (
   token: string,
   question: string,
@@ -82,7 +90,10 @@ export const sendAiChat = (
     "/api/ai/chat",
     {
       method: "POST",
-      body: JSON.stringify({ question, history }),
+      body: JSON.stringify({
+        question,
+        history: history.slice(-maxHistoryMessages),
+      }),
     },
     token
   );

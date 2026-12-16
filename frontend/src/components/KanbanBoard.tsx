@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
@@ -11,6 +12,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { createId, initialData, moveCard, type BoardData } from "@/lib/kanban";
@@ -18,6 +20,7 @@ import { createId, initialData, moveCard, type BoardData } from "@/lib/kanban";
 type KanbanBoardProps = {
   onSignOut?: () => void;
   initialBoard?: BoardData;
+  board?: BoardData;
   onBoardChange?: (board: BoardData) => void;
   signOutDisabled?: boolean;
 };
@@ -25,23 +28,32 @@ type KanbanBoardProps = {
 export const KanbanBoard = ({
   onSignOut,
   initialBoard = initialData,
+  board: controlledBoard,
   onBoardChange,
   signOutDisabled = false,
 }: KanbanBoardProps = {}) => {
-  const [board, setBoard] = useState<BoardData>(initialBoard);
+  const [localBoard, setLocalBoard] = useState(initialBoard);
+  const board = controlledBoard ?? localBoard;
   const boardRef = useRef(board);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
+
+  useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
 
   const updateBoard = (update: (previous: BoardData) => BoardData) => {
     const next = update(boardRef.current);
     boardRef.current = next;
-    setBoard(next);
+    if (!controlledBoard) setLocalBoard(next);
     onBoardChange?.(next);
   };
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
     })
   );
 
@@ -119,6 +131,13 @@ export const KanbanBoard = ({
     }));
   };
 
+  const handleMoveCard = (cardId: string, columnId: string) => {
+    updateBoard((prev) => ({
+      ...prev,
+      columns: moveCard(prev.columns, cardId, columnId),
+    }));
+  };
+
   const activeCard = activeCardId ? cardsById[activeCardId] : null;
 
   return (
@@ -186,11 +205,13 @@ export const KanbanBoard = ({
               <KanbanColumn
                 key={column.id}
                 column={column}
+                columns={board.columns}
                 cards={column.cardIds.map((cardId) => board.cards[cardId])}
                 onRename={handleRenameColumn}
                 onAddCard={handleAddCard}
                 onDeleteCard={handleDeleteCard}
                 onEditCard={handleEditCard}
+                onMoveCard={handleMoveCard}
               />
             ))}
           </section>

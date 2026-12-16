@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { KanbanBoard } from "@/components/KanbanBoard";
+import { initialData } from "@/lib/kanban";
 
 const getFirstColumn = () => screen.getAllByTestId(/column-/i)[0];
 
@@ -60,5 +61,28 @@ describe("KanbanBoard", () => {
     await user.click(within(card).getByRole("button", { name: "Save" }));
     expect(within(card).getByText("Revised task")).toBeInTheDocument();
     expect(within(card).getByText("Revised notes")).toBeInTheDocument();
+  });
+
+  it("preserves an open card draft when an AI update changes another card", async () => {
+    const user = userEvent.setup();
+    const initialBoard = structuredClone(initialData);
+    const updatedBoard = structuredClone(initialData);
+    updatedBoard.cards["card-2"].title = "AI updated card";
+    const { rerender } = render(
+      <KanbanBoard initialBoard={initialBoard} board={initialBoard} />
+    );
+    const editedCard = screen.getByTestId("card-card-1");
+    await user.click(
+      within(editedCard).getByRole("button", { name: "Edit Align roadmap themes" })
+    );
+    await user.clear(within(editedCard).getByLabelText("Card title"));
+    await user.type(within(editedCard).getByLabelText("Card title"), "Unsaved draft");
+
+    rerender(<KanbanBoard initialBoard={initialBoard} board={updatedBoard} />);
+
+    expect(within(editedCard).getByLabelText("Card title")).toHaveValue(
+      "Unsaved draft"
+    );
+    expect(screen.getByText("AI updated card")).toBeInTheDocument();
   });
 });

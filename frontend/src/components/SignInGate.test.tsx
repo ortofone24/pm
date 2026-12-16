@@ -18,20 +18,24 @@ vi.mock("@/lib/api", async (importOriginal) => {
 
 describe("SignInGate", () => {
   let saved: BoardData;
+  let revision: number;
 
   beforeEach(() => {
     sessionStorage.clear();
     vi.resetAllMocks();
     saved = structuredClone(initialData);
+    revision = 0;
     vi.mocked(api.login).mockResolvedValue("server-token");
     vi.mocked(api.logout).mockResolvedValue();
     vi.mocked(api.getBoard).mockImplementation(async () => ({
       board: structuredClone(saved),
       import_available: false,
+      revision,
     }));
     vi.mocked(api.saveBoard).mockImplementation(async (_, board) => {
       saved = structuredClone(board);
-      return { board: saved, import_available: false };
+      revision += 1;
+      return { board: saved, import_available: false, revision };
     });
   });
 
@@ -80,7 +84,7 @@ describe("SignInGate", () => {
     await waitFor(() => expect(saved.columns[0].title).toBe("Updated Backlog"));
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     await signIn(user);
-    expect(await screen.findByDisplayValue("Updated Backlog")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Column title")[0]).toHaveValue("Updated Backlog");
   });
 
   it("imports a legacy board once and preserves it when import fails", async () => {
@@ -88,7 +92,7 @@ describe("SignInGate", () => {
     const legacy = structuredClone(initialData);
     legacy.columns[0].title = "Legacy board";
     sessionStorage.setItem("pm-kanban-board-v1", JSON.stringify(legacy));
-    vi.mocked(api.getBoard).mockResolvedValue({ board: initialData, import_available: true });
+    vi.mocked(api.getBoard).mockResolvedValue({ board: initialData, import_available: true, revision: 0 });
     vi.mocked(api.importBoard).mockRejectedValueOnce(new Error("Import failed"));
     render(<SignInGate />);
     await user.type(screen.getByLabelText("Username"), "user");
@@ -97,7 +101,7 @@ describe("SignInGate", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Import failed");
     expect(sessionStorage.getItem("pm-kanban-board-v1")).toBe(JSON.stringify(legacy));
     await user.click(screen.getByRole("button", { name: "Use server board instead" }));
-    expect(await screen.findByDisplayValue("Backlog")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Column title")[0]).toHaveValue("Backlog");
     expect(sessionStorage.getItem("pm-kanban-board-v1")).toBe(JSON.stringify(legacy));
   });
 
@@ -106,11 +110,11 @@ describe("SignInGate", () => {
     const legacy = structuredClone(initialData);
     legacy.columns[0].title = "Legacy board";
     sessionStorage.setItem("pm-kanban-board-v1", JSON.stringify(legacy));
-    vi.mocked(api.getBoard).mockResolvedValue({ board: initialData, import_available: true });
-    vi.mocked(api.importBoard).mockResolvedValue({ board: legacy, import_available: false });
+    vi.mocked(api.getBoard).mockResolvedValue({ board: initialData, import_available: true, revision: 0 });
+    vi.mocked(api.importBoard).mockResolvedValue({ board: legacy, import_available: false, revision: 1 });
     render(<SignInGate />);
     await signIn(user);
-    expect(await screen.findByDisplayValue("Legacy board")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Column title")[0]).toHaveValue("Legacy board");
     expect(api.importBoard).toHaveBeenCalledWith("server-token", legacy);
     expect(sessionStorage.getItem("pm-kanban-board-v1")).toBeNull();
   });
@@ -125,7 +129,7 @@ describe("SignInGate", () => {
     expect(api.importBoard).not.toHaveBeenCalled();
     expect(screen.getByText(/old tab data was not imported/)).toBeInTheDocument();
     expect(sessionStorage.getItem("pm-kanban-board-v1")).toBe(JSON.stringify(legacy));
-    expect(screen.getByDisplayValue("Backlog")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Column title")[0]).toHaveValue("Backlog");
   });
 
   it("keeps changes visible and retries a failed save", async () => {
@@ -149,7 +153,7 @@ describe("SignInGate", () => {
     let finishFirst: (() => void) | undefined;
     vi.mocked(api.saveBoard).mockImplementationOnce(
       (_, board) => new Promise((resolve) => {
-        finishFirst = () => resolve({ board, import_available: false });
+        finishFirst = () => resolve({ board, import_available: false, revision: 1 });
       })
     );
     render(<SignInGate />);
@@ -179,5 +183,26 @@ describe("SignInGate", () => {
     await user.click(screen.getByRole("button", { name: "Sign in and retry" }));
     await waitFor(() => expect(saved.columns[0].title).toBe("Recovered title"));
     expect(sessionStorage.getItem("pm-kanban-token")).toBe("new-token");
+  });
+
+  it("offers to reload the board after a revision conflict", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.saveBoard).mockRejectedValueOnce(
+      new api.ApiError("The board was changed elsewhere. Reload it and retry.", 409)
+    );
+    render(<SignInGate />);
+    await signIn(user);
+    saved.columns[0].title = "Changed in another tab";
+    const backlog = screen.getAllByLabelText("Column title")[0];
+    await user.clear(backlog);
+    expect(await screen.findByRole("alert")).toHaveTextContent("changed elsewhere");
+    expect(screen.queryByRole("button", { name: "Retry save" })).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Discard my changes and reload the board" })
+    );
+    expect(screen.getAllByLabelText("Column title")[0]).toHaveValue(
+      "Changed in another tab"
+    );
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
   });
 });

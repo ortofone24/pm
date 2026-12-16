@@ -12,14 +12,14 @@ class ConversationMessage(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     role: Literal["user", "assistant"]
-    content: str = Field(pattern=r"\S")
+    content: str = Field(pattern=r"\S", max_length=4000)
 
 
 class AIChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    question: str = Field(pattern=r"\S")
-    history: list[ConversationMessage] = Field(default_factory=list)
+    question: str = Field(pattern=r"\S", max_length=2000)
+    history: list[ConversationMessage] = Field(default_factory=list, max_length=10)
 
 
 class RenameColumn(BaseModel):
@@ -27,7 +27,7 @@ class RenameColumn(BaseModel):
 
     operation: Literal["rename_column"]
     column_id: str = Field(min_length=1)
-    title: str
+    title: str = Field(pattern=r"\S", max_length=100)
 
 
 class CreateCard(BaseModel):
@@ -35,8 +35,8 @@ class CreateCard(BaseModel):
 
     operation: Literal["create_card"]
     column_id: str = Field(min_length=1)
-    title: str = Field(pattern=r"\S")
-    details: str
+    title: str = Field(pattern=r"\S", max_length=200)
+    details: str = Field(max_length=2000)
     position: int | None = Field(default=None, ge=0)
 
 
@@ -45,8 +45,8 @@ class UpdateCard(BaseModel):
 
     operation: Literal["update_card"]
     card_id: str = Field(min_length=1)
-    title: str | None = Field(default=None, pattern=r"\S")
-    details: str | None = None
+    title: str | None = Field(default=None, pattern=r"\S", max_length=200)
+    details: str | None = Field(default=None, max_length=2000)
 
     @model_validator(mode="after")
     def require_an_update(self):
@@ -64,15 +64,8 @@ class MoveCard(BaseModel):
     position: int | None = Field(default=None, ge=0)
 
 
-class DeleteCard(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    operation: Literal["delete_card"]
-    card_id: str = Field(min_length=1)
-
-
 BoardChange = Annotated[
-    RenameColumn | CreateCard | UpdateCard | MoveCard | DeleteCard,
+    RenameColumn | CreateCard | UpdateCard | MoveCard,
     Field(discriminator="operation"),
 ]
 
@@ -80,13 +73,14 @@ BoardChange = Annotated[
 class AIProviderResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    assistant_text: str = Field(pattern=r"\S")
-    board_changes: list[BoardChange] = Field(default_factory=list)
+    assistant_text: str = Field(pattern=r"\S", max_length=4000)
+    board_changes: list[BoardChange] = Field(default_factory=list, max_length=100)
 
 
 class AIChatResponse(BaseModel):
     assistant_text: str
     board: Board | None = None
+    revision: int | None = None
 
 
 class AIResponseError(ValueError):
@@ -102,8 +96,8 @@ Only use these operations:
 - create_card: operation, column_id, title, details, optional zero-based position
 - update_card: operation, card_id, and at least one of title or details
 - move_card: operation, card_id, column_id, optional zero-based position
-- delete_card: operation, card_id
 Positions are indexes in the destination column; omit position to append.
+Cards cannot be deleted; if asked to delete one, explain that the user must do it.
 Use only IDs present in the current board. The server assigns IDs to new cards.
 Do not claim a board change unless you return a corresponding operation."""
 
@@ -196,15 +190,6 @@ def apply_board_changes(board: Board, changes: list[BoardChange]) -> Board:
                 else change.position
             )
             destination.cardIds.insert(position, change.card_id)
-
-        elif isinstance(change, DeleteCard):
-            if change.card_id not in updated.cards:
-                raise AIResponseError("AI response refers to an unknown card.")
-            for column in updated.columns:
-                if change.card_id in column.cardIds:
-                    column.cardIds.remove(change.card_id)
-                    break
-            del updated.cards[change.card_id]
 
     try:
         return Board.model_validate(updated.model_dump())

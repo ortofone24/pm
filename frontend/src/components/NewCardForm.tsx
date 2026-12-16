@@ -26,6 +26,8 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
         <form onSubmit={handleSubmit} className="space-y-3">
           <input
             value={formState.title}
+            aria-label="Card title"
+            maxLength={200}
             onChange={(event) =>
               setFormState((prev) => ({ ...prev, title: event.target.value }))
             }
@@ -35,6 +37,8 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
           />
           <textarea
             value={formState.details}
+            aria-label="Card details"
+            maxLength={2000}
             onChange={(event) =>
               setFormState((prev) => ({ ...prev, details: event.target.value }))
             }

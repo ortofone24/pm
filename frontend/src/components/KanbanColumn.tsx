@@ -7,20 +7,24 @@ import { NewCardForm } from "@/components/NewCardForm";
 
 type KanbanColumnProps = {
   column: Column;
+  columns: Column[];
   cards: Card[];
   onRename: (columnId: string, title: string) => void;
   onAddCard: (columnId: string, title: string, details: string) => void;
   onDeleteCard: (columnId: string, cardId: string) => void;
   onEditCard: (cardId: string, title: string, details: string) => void;
+  onMoveCard: (cardId: string, columnId: string) => void;
 };
 
 export const KanbanColumn = ({
   column,
+  columns,
   cards,
   onRename,
   onAddCard,
   onDeleteCard,
   onEditCard,
+  onMoveCard,
 }: KanbanColumnProps) => {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
@@ -44,8 +48,9 @@ export const KanbanColumn = ({
           <input
             value={column.title}
             onChange={(event) => onRename(column.id, event.target.value)}
-            className="mt-3 w-full bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none"
+            className="mt-3 w-full rounded bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
             aria-label="Column title"
+            maxLength={100}
           />
         </div>
       </div>
@@ -55,8 +60,11 @@ export const KanbanColumn = ({
             <KanbanCard
               key={card.id}
               card={card}
+              columnId={column.id}
+              columns={columns}
               onDelete={(cardId) => onDeleteCard(column.id, cardId)}
               onEdit={onEditCard}
+              onMove={onMoveCard}
             />
           ))}
         </SortableContext>

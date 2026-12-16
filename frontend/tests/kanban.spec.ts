@@ -95,6 +95,7 @@ test("AI chat displays a controlled reply and applies its board update", async (
       body: JSON.stringify({
         assistant_text: "I renamed the first column.",
         board: updatedBoard,
+        revision: 1,
       }),
     });
   });
@@ -112,6 +113,52 @@ test("AI chat displays a controlled reply and applies its board update", async (
   );
 });
 
+test("refreshes the board and keeps the AI question after a revision conflict", async ({
+  page,
+}) => {
+  await signIn(page);
+  const token = await page.evaluate(() =>
+    sessionStorage.getItem("pm-kanban-token")
+  );
+  if (!token) throw new Error("The browser session token is missing.");
+
+  const currentResponse = await page.request.get("/api/board", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const current = await currentResponse.json();
+  current.board.columns[0].title = "Changed in another tab";
+  const saveResponse = await page.request.put("/api/board", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-Board-Revision": String(current.revision),
+    },
+    data: current.board,
+  });
+  expect(saveResponse.ok()).toBe(true);
+
+  await page.route("**/api/ai/chat", (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "The board was changed elsewhere." }),
+    })
+  );
+  await page.getByRole("button", { name: "Open AI assistant" }).click();
+  const question = page.getByLabel("Message AI assistant");
+  await question.fill("Keep this request after reload.");
+  await page.getByRole("button", { name: "Send" }).click();
+
+  await expect(
+    page.getByLabel("Conversation").getByRole("alert")
+  ).toContainText(
+    "The current board has been reloaded"
+  );
+  await expect(page.getByLabel("Column title").first()).toHaveValue(
+    "Changed in another tab"
+  );
+  await expect(question).toHaveValue("Keep this request after reload.");
+});
+
 test("adds a card to a column", async ({ page }) => {
   await signIn(page);
   const firstColumn = page.locator('[data-testid^="column-"]').first();
@@ -119,7 +166,9 @@ test("adds a card to a column", async ({ page }) => {
   await firstColumn.getByPlaceholder("Card title").fill("Playwright card");
   await firstColumn.getByPlaceholder("Details").fill("Added via e2e.");
   await firstColumn.getByRole("button", { name: /add card/i }).click();
-  await expect(firstColumn.getByText("Playwright card")).toBeVisible();
+  await expect(
+    firstColumn.getByRole("heading", { name: "Playwright card" })
+  ).toBeVisible();
   const card = firstColumn.locator('[data-testid^="card-"]').filter({ hasText: "Playwright card" });
   await card.getByRole("button", { name: "Edit Playwright card", exact: true }).click();
   await firstColumn.getByLabel("Card title").fill("Edited card");
@@ -127,7 +176,9 @@ test("adds a card to a column", async ({ page }) => {
   await firstColumn.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
   await page.reload();
-  await expect(firstColumn.getByText("Edited card")).toBeVisible();
+  await expect(
+    firstColumn.getByRole("heading", { name: "Edited card" })
+  ).toBeVisible();
   await expect(firstColumn.getByText("Saved details")).toBeVisible();
 });
 
@@ -135,7 +186,7 @@ test("keeps a moved card after signing out and in", async ({ page }) => {
   await signIn(page);
   const card = page.getByTestId("column-col-backlog").getByTestId("card-card-1");
   const targetColumn = page.getByTestId("column-col-review");
-  const cardBox = await card.boundingBox();
+  const cardBox = await card.getByRole("button", { name: "Drag Align roadmap themes" }).boundingBox();
   const columnBox = await targetColumn.boundingBox();
   if (!cardBox || !columnBox) {
     throw new Error("Unable to resolve drag coordinates.");
@@ -166,5 +217,21 @@ test("keeps a moved card after signing out and in", async ({ page }) => {
   await signIn(newTab);
   await expect(
     newTab.getByTestId("column-col-review").getByTestId("card-card-1")
+  ).toBeVisible();
+});
+
+test("moves a card between columns with the keyboard", async ({ page }) => {
+  await signIn(page);
+  const card = page.getByTestId("column-col-backlog").getByTestId("card-card-2");
+  const moveColumn = card.getByLabel("Move Gather customer signals to column");
+  await moveColumn.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const target = page.getByTestId("column-col-discovery");
+  await expect(target.getByTestId("card-card-2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  await page.reload();
+  await expect(
+    page.getByTestId("column-col-discovery").getByTestId("card-card-2")
   ).toBeVisible();
 });

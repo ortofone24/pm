@@ -12,10 +12,12 @@ vi.mock("@/lib/api", async (importOriginal) => {
 describe("AIChatSidebar", () => {
   const onBusyChange = vi.fn();
   const onBoardUpdate = vi.fn();
+  const onBoardConflict = vi.fn();
   const onSessionExpired = vi.fn();
 
   beforeEach(() => {
     vi.resetAllMocks();
+    sessionStorage.clear();
   });
 
   it("sends the question and history, displays the reply, and applies the returned board", async () => {
@@ -25,6 +27,7 @@ describe("AIChatSidebar", () => {
     vi.mocked(api.sendAiChat).mockResolvedValue({
       assistant_text: "I renamed the column.",
       board: updatedBoard,
+      revision: 3,
     });
 
     render(
@@ -33,6 +36,7 @@ describe("AIChatSidebar", () => {
         disabled={false}
         onBusyChange={onBusyChange}
         onBoardUpdate={onBoardUpdate}
+        onBoardConflict={onBoardConflict}
         onSessionExpired={onSessionExpired}
       />
     );
@@ -49,7 +53,7 @@ describe("AIChatSidebar", () => {
       "Rename the first column.",
       []
     );
-    expect(onBoardUpdate).toHaveBeenCalledWith(updatedBoard);
+    expect(onBoardUpdate).toHaveBeenCalledWith(updatedBoard, 3);
     expect(screen.getByLabelText("Message AI assistant")).toHaveValue("");
     expect(onBusyChange).toHaveBeenNthCalledWith(1, true);
     expect(onBusyChange).toHaveBeenLastCalledWith(false);
@@ -67,6 +71,7 @@ describe("AIChatSidebar", () => {
         disabled={false}
         onBusyChange={onBusyChange}
         onBoardUpdate={onBoardUpdate}
+        onBoardConflict={onBoardConflict}
         onSessionExpired={onSessionExpired}
       />
     );
@@ -82,6 +87,33 @@ describe("AIChatSidebar", () => {
     expect(onBoardUpdate).not.toHaveBeenCalled();
   });
 
+  it("reloads the board and keeps the question after a revision conflict", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.sendAiChat).mockRejectedValue(
+      new api.ApiError("The board was changed elsewhere.", 409)
+    );
+    render(
+      <AIChatSidebar
+        token="session-token"
+        disabled={false}
+        onBusyChange={onBusyChange}
+        onBoardUpdate={onBoardUpdate}
+        onBoardConflict={onBoardConflict}
+        onSessionExpired={onSessionExpired}
+      />
+    );
+    await user.click(screen.getByRole("button", { name: "Open AI assistant" }));
+    const input = screen.getByLabelText("Message AI assistant");
+    await user.type(input, "Keep this request after reload.");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The current board has been reloaded"
+    );
+    expect(input).toHaveValue("Keep this request after reload.");
+    expect(onBoardConflict).toHaveBeenCalledOnce();
+  });
+
   it("does not submit until board changes are saved", async () => {
     const user = userEvent.setup();
     render(
@@ -90,6 +122,7 @@ describe("AIChatSidebar", () => {
         disabled
         onBusyChange={onBusyChange}
         onBoardUpdate={onBoardUpdate}
+        onBoardConflict={onBoardConflict}
         onSessionExpired={onSessionExpired}
       />
     );
@@ -104,5 +137,52 @@ describe("AIChatSidebar", () => {
     );
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(api.sendAiChat).not.toHaveBeenCalled();
+  });
+
+  it("restores the question and conversation after reauthentication", async () => {
+    const user = userEvent.setup();
+    const history = [
+      { role: "user" as const, content: "Earlier question." },
+      { role: "assistant" as const, content: "Earlier answer." },
+    ];
+    sessionStorage.setItem(
+      "pm-ai-chat-v1",
+      JSON.stringify({ messages: history, question: "Keep this question." })
+    );
+    vi.mocked(api.sendAiChat)
+      .mockRejectedValueOnce(new api.ApiError("Authentication required.", 401))
+      .mockResolvedValueOnce({
+        assistant_text: "Retry succeeded.",
+        board: null,
+        revision: null,
+      });
+
+    const props = {
+      token: "session-token",
+      disabled: false,
+      onBusyChange,
+      onBoardUpdate,
+      onBoardConflict,
+      onSessionExpired,
+    };
+    const firstRender = render(<AIChatSidebar {...props} />);
+    await user.click(screen.getByRole("button", { name: "Open AI assistant" }));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(onSessionExpired).toHaveBeenCalled();
+    firstRender.unmount();
+
+    render(<AIChatSidebar {...props} />);
+    await user.click(screen.getByRole("button", { name: "Open AI assistant" }));
+    expect(screen.getByText("Earlier answer.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Message AI assistant")).toHaveValue(
+      "Keep this question."
+    );
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Retry succeeded.")).toBeInTheDocument();
+    expect(api.sendAiChat).toHaveBeenLastCalledWith(
+      "session-token",
+      "Keep this question.",
+      history
+    );
   });
 });

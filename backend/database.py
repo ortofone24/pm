@@ -30,6 +30,11 @@ def initialize_database(path: Path) -> None:
             "import_available INTEGER NOT NULL DEFAULT 1 "
             "CHECK (import_available IN (0, 1)))"
         )
+        columns = [row[1] for row in connection.execute("PRAGMA table_info(boards)")]
+        if "revision" not in columns:
+            connection.execute(
+                "ALTER TABLE boards ADD COLUMN revision INTEGER NOT NULL DEFAULT 0"
+            )
         cursor = connection.execute(
             "INSERT INTO users (username) VALUES (?) ON CONFLICT(username) DO NOTHING",
             ("user",),
@@ -60,26 +65,33 @@ def find_user(path: Path, username: str) -> int:
     return row[0]
 
 
-def get_board(path: Path, user_id: int) -> tuple[Board, bool]:
+def get_board(path: Path, user_id: int) -> tuple[Board, bool, int]:
     with connect(path) as connection:
         row = connection.execute(
-            "SELECT board_json, import_available FROM boards WHERE user_id = ?",
+            "SELECT board_json, import_available, revision FROM boards WHERE user_id = ?",
             (user_id,),
         ).fetchone()
     if row is None:
         raise RuntimeError("Authenticated user's board is missing.")
-    return Board.model_validate_json(row[0]), bool(row[1])
+    return Board.model_validate_json(row[0]), bool(row[1]), row[2]
 
 
 class BoardConflict(Exception):
     pass
 
 
-def save_board(path: Path, user_id: int, board: Board, *, importing: bool) -> None:
+def save_board(
+    path: Path,
+    user_id: int,
+    board: Board,
+    *,
+    importing: bool,
+    revision: int | None = None,
+) -> int:
     with connect(path) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
-            "SELECT board_json, import_available FROM boards WHERE user_id = ?",
+            "SELECT board_json, import_available, revision FROM boards WHERE user_id = ?",
             (user_id,),
         ).fetchone()
         if row is None:
@@ -92,8 +104,12 @@ def save_board(path: Path, user_id: int, board: Board, *, importing: bool) -> No
             raise BoardConflict("Columns cannot be added, removed, or reordered.")
         if importing and not row[1]:
             raise BoardConflict("Board import is no longer available.")
+        if not importing and revision != row[2]:
+            raise BoardConflict("The board was changed elsewhere. Reload it and retry.")
 
         connection.execute(
-            "UPDATE boards SET board_json = ?, import_available = 0 WHERE user_id = ?",
+            "UPDATE boards SET board_json = ?, import_available = 0, "
+            "revision = revision + 1 WHERE user_id = ?",
             (board.model_dump_json(), user_id),
         )
+    return row[2] + 1

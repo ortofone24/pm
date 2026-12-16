@@ -9,6 +9,10 @@ dependencies = [
     "uvicorn[standard]",
 ]
 
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",

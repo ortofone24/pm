@@ -72,6 +72,7 @@ export const SignInGate = () => {
     try {
       await logout(token);
       updateSession(null);
+      sessionStorage.removeItem("pm-ai-chat-v1");
       setUsername("");
       setPassword("");
       setError("");

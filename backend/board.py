@@ -6,24 +6,24 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class Card(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    id: str = Field(min_length=1)
-    title: str = Field(pattern=r"\S")
-    details: str
+    id: str = Field(min_length=1, max_length=100)
+    title: str = Field(pattern=r"\S", max_length=200)
+    details: str = Field(max_length=2000)
 
 
 class Column(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    id: str = Field(min_length=1)
-    title: str
-    cardIds: list[str]
+    id: str = Field(min_length=1, max_length=100)
+    title: str = Field(max_length=100)
+    cardIds: list[str] = Field(max_length=100)
 
 
 class Board(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     columns: list[Column] = Field(min_length=5, max_length=5)
-    cards: dict[str, Card]
+    cards: dict[str, Card] = Field(max_length=100)
 
     @model_validator(mode="after")
     def validate_board(self):

@@ -25,6 +25,13 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
 COPY --from=frontend-build /app/frontend/out ./static/
 
+# The bind-mounted data directory must be writable by uid 1000.
+RUN useradd --uid 1000 --no-create-home app && mkdir -p /app/data && chown app /app/data
+USER app
+
 EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

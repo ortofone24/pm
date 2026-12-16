@@ -1,6 +1,7 @@
 import copy
 
 import pytest
+from pydantic import ValidationError
 
 import ai
 from ai import (
@@ -98,7 +99,6 @@ def test_valid_operations_update_cards_and_columns():
                     "details": "Share the release notes.",
                     "position": 0,
                 },
-                {"operation": "delete_card", "card_id": "card-2"},
             ],
         }
     )
@@ -109,7 +109,6 @@ def test_valid_operations_update_cards_and_columns():
     assert updated.cards["card-1"].title == "Updated roadmap"
     assert updated.cards["card-1"].details == "Revised details."
     assert updated.columns[2].cardIds[0] == "card-1"
-    assert "card-2" not in updated.cards
     assert len(updated.columns[4].cardIds) == 3
     new_card_id = updated.columns[4].cardIds[0]
     assert updated.cards[new_card_id].title == "Publish notes"
@@ -127,7 +126,7 @@ def test_invalid_operation_set_does_not_change_original_board():
                     "column_id": "col-review",
                     "title": "Renamed",
                 },
-                {"operation": "delete_card", "card_id": "missing-card"},
+                {"operation": "move_card", "card_id": "missing-card", "column_id": "col-done"},
             ],
         }
     ).board_changes
@@ -136,3 +135,13 @@ def test_invalid_operation_set_does_not_change_original_board():
         apply_board_changes(original, changes)
 
     assert original == unchanged
+
+
+def test_delete_operation_is_not_accepted():
+    with pytest.raises(ValidationError):
+        AIProviderResponse.model_validate(
+            {
+                "assistant_text": "Deleted.",
+                "board_changes": [{"operation": "delete_card", "card_id": "card-1"}],
+            }
+        )

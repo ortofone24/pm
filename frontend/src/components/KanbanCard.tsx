@@ -2,20 +2,37 @@ import { useState, type FormEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import type { Card } from "@/lib/kanban";
+import type { Card, Column } from "@/lib/kanban";
 
 type KanbanCardProps = {
   card: Card;
+  columnId: string;
+  columns: Column[];
   onDelete: (cardId: string) => void;
   onEdit: (cardId: string, title: string, details: string) => void;
+  onMove: (cardId: string, columnId: string) => void;
 };
 
-export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
+export const KanbanCard = ({
+  card,
+  columnId,
+  columns,
+  onDelete,
+  onEdit,
+  onMove,
+}: KanbanCardProps) => {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(card.title);
   const [details, setDetails] = useState(card.details);
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: card.id });
+  const {
+    attributes,
+    listeners,
+    setActivatorNodeRef,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: card.id });
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -38,8 +55,6 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
         "transition-all duration-150",
         isDragging && "opacity-60 shadow-[0_18px_32px_rgba(3,33,71,0.16)]"
       )}
-      {...(editing ? {} : attributes)}
-      {...(editing ? {} : listeners)}
       data-testid={`card-${card.id}`}
     >
       {editing ? (
@@ -51,6 +66,7 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
               onChange={(event) => setTitle(event.target.value)}
               className="mt-1 w-full rounded-lg border border-[var(--stroke)] px-2 py-1 text-sm"
               required
+              maxLength={200}
             />
           </label>
           <label className="block text-xs font-semibold text-[var(--navy-dark)]">
@@ -60,6 +76,7 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
               onChange={(event) => setDetails(event.target.value)}
               className="mt-1 w-full rounded-lg border border-[var(--stroke)] px-2 py-1 text-sm"
               rows={3}
+              maxLength={2000}
             />
           </label>
           <div className="flex gap-2">
@@ -81,6 +98,16 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
         </form>
       ) : <div className="flex items-start justify-between gap-3">
         <div>
+          <button
+            ref={setActivatorNodeRef}
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag ${card.title}`}
+            className="mb-2 rounded border border-[var(--stroke)] px-2 py-1 text-xs text-[var(--gray-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
+          >
+            Drag
+          </button>
           <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">
             {card.title}
           </h4>
@@ -89,6 +116,21 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
           </p>
         </div>
         <div className="flex flex-col items-end">
+          <label className="sr-only" htmlFor={`move-${card.id}`}>
+            Move {card.title} to column
+          </label>
+          <select
+            id={`move-${card.id}`}
+            value={columnId}
+            onChange={(event) => onMove(card.id, event.target.value)}
+            className="mb-2 max-w-32 rounded border border-[var(--stroke)] bg-white px-2 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
+          >
+            {columns.map((column) => (
+              <option key={column.id} value={column.id}>
+                {column.title}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={() => setEditing(true)}

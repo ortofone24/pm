@@ -32,12 +32,13 @@ export const BoardWorkspace = ({
   );
   const [saveError, setSaveError] = useState("");
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
-  const [boardRevision, setBoardRevision] = useState(0);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [reauthenticating, setReauthenticating] = useState(false);
   const tokenRef = useRef(token);
+  const serverRevision = useRef(0);
   const pending = useRef<BoardData | null>(null);
   const saving = useRef(false);
 
@@ -70,7 +71,10 @@ export const BoardWorkspace = ({
             );
           }
         }
-        if (active) setBoard(result.board);
+        if (active) {
+          serverRevision.current = result.revision;
+          setBoard(result.board);
+        }
       } catch (error) {
         if (!active) return;
         if (error instanceof ApiError && error.status === 401) {
@@ -107,11 +111,17 @@ export const BoardWorkspace = ({
       const current = pending.current;
       pending.current = null;
       try {
-        await saveBoard(tokenRef.current, current);
+        const saved = await saveBoard(
+          tokenRef.current,
+          current,
+          serverRevision.current
+        );
+        serverRevision.current = saved.revision;
       } catch (error) {
         pending.current ??= current;
         saving.current = false;
         setSessionExpired(error instanceof ApiError && error.status === 401);
+        setConflict(error instanceof ApiError && error.status === 409);
         setSaveError(
           error instanceof Error ? error.message : "Unable to save the board."
         );
@@ -126,13 +136,47 @@ export const BoardWorkspace = ({
 
   const handleBoardChange = (next: BoardData) => {
     pending.current = next;
+    setBoard(next);
     if (saveStatus !== "error") void flush();
   };
 
-  const handleAiBoardUpdate = (next: BoardData) => {
+  const handleAiBoardUpdate = (next: BoardData, revision: number) => {
+    serverRevision.current = revision;
     setBoard(next);
     setServerBoard(next);
-    setBoardRevision((revision) => revision + 1);
+  };
+
+  const handleReload = async () => {
+    try {
+      const result = await getBoard(tokenRef.current);
+      pending.current = null;
+      serverRevision.current = result.revision;
+      setBoard(result.board);
+      setServerBoard(result.board);
+      setConflict(false);
+      setSaveError("");
+      setSaveStatus("saved");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Unable to reload.");
+    }
+  };
+
+  const handleAiConflict = async () => {
+    try {
+      const result = await getBoard(tokenRef.current);
+      serverRevision.current = result.revision;
+      setBoard(result.board);
+      setServerBoard(result.board);
+      setNotice(
+        "The board changed while the AI request was running. The current board has been reloaded."
+      );
+    } catch (error) {
+      setNotice(
+        `Unable to reload the changed board: ${
+          error instanceof Error ? error.message : "Unknown error."
+        } Refresh the page before continuing.`
+      );
+    }
   };
 
   const handleReauthenticate = async (event: FormEvent<HTMLFormElement>) => {
@@ -193,7 +237,11 @@ export const BoardWorkspace = ({
       {saveStatus === "error" && (
         <div role="alert" className="space-y-2 px-8 pt-4 text-sm text-red-700">
           <p>Changes are not saved: {saveError}. Keep this page open.</p>
-          {sessionExpired ? (
+          {conflict ? (
+            <button type="button" onClick={() => void handleReload()} className="underline">
+              Discard my changes and reload the board
+            </button>
+          ) : sessionExpired ? (
             <form onSubmit={handleReauthenticate} className="flex flex-wrap gap-2">
               <label>
                 Username
@@ -229,8 +277,8 @@ export const BoardWorkspace = ({
       )}
       <div inert={aiBusy}>
         <KanbanBoard
-          key={boardRevision}
           initialBoard={board}
+          board={board}
           onBoardChange={handleBoardChange}
           onSignOut={onSignOut}
           signOutDisabled={saveStatus !== "saved" || signingOut || aiBusy}
@@ -241,6 +289,7 @@ export const BoardWorkspace = ({
         disabled={saveStatus !== "saved"}
         onBusyChange={setAiBusy}
         onBoardUpdate={handleAiBoardUpdate}
+        onBoardConflict={() => void handleAiConflict()}
         onSessionExpired={onSessionExpired}
       />
     </>
