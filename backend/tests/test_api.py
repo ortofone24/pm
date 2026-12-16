@@ -96,6 +96,23 @@ def test_authentication_and_logout(client):
     assert client.get("/api/board", headers=headers).status_code == 401
 
 
+def test_app_instances_keep_databases_and_sessions_separate(paths, tmp_path):
+    database_path, static_dir = paths
+    with (
+        TestClient(create_app(database_path, static_dir)) as first,
+        TestClient(create_app(tmp_path / "other.sqlite3", static_dir)) as second,
+    ):
+        first_headers = login(first)
+        second_headers = login(second)
+        assert second.get("/api/board", headers=first_headers).status_code == 401
+        board = first.get("/api/board", headers=first_headers).json()["board"]
+        board["columns"][0]["title"] = "First app only"
+        assert put_board(first, first_headers, board).status_code == 200
+        assert second.get("/api/board", headers=second_headers).json()["board"] == (
+            INITIAL_BOARD.model_dump()
+        )
+
+
 def test_ai_chat_requires_authentication_and_returns_response(client, monkeypatch):
     payload = {
         "question": "Summarize the board.",
@@ -110,7 +127,7 @@ def test_ai_chat_requires_authentication_and_returns_response(client, monkeypatc
         captured["history"] = history
         return AIProviderResponse(assistant_text="There are five columns.")
 
-    monkeypatch.setattr("main.generate_response", generate)
+    monkeypatch.setattr("routes.chat.generate_response", generate)
     response = client.post("/api/ai/chat", headers=login(client), json=payload)
 
     assert response.status_code == 200
@@ -148,7 +165,7 @@ def test_ai_chat_applies_and_persists_valid_board_changes(client, monkeypatch):
             ],
         }
     )
-    monkeypatch.setattr("main.generate_response", lambda *_args: response_content)
+    monkeypatch.setattr("routes.chat.generate_response", lambda *_args: response_content)
     response = client.post(
         "/api/ai/chat",
         headers=headers,
@@ -184,7 +201,7 @@ def test_ai_save_after_a_concurrent_manual_save_is_rejected(client, monkeypatch)
         assert put_board(client, headers, edited).status_code == 200
         return ai_result
 
-    monkeypatch.setattr("main.generate_response", generate_after_manual_save)
+    monkeypatch.setattr("routes.chat.generate_response", generate_after_manual_save)
     response = client.post(
         "/api/ai/chat", headers=headers, json={"question": "Move card 2."}
     )
@@ -225,7 +242,7 @@ def test_ai_chat_errors_do_not_mutate_board(client, monkeypatch):
             ],
         }
     )
-    monkeypatch.setattr("main.generate_response", lambda *_args: invalid_operations)
+    monkeypatch.setattr("routes.chat.generate_response", lambda *_args: invalid_operations)
     response = client.post(
         "/api/ai/chat", headers=headers, json={"question": "Change the board."}
     )
@@ -236,7 +253,7 @@ def test_ai_chat_errors_do_not_mutate_board(client, monkeypatch):
     def missing_key(*_args):
         raise OpenRouterConfigurationError("OPENROUTER_API_KEY is not configured.")
 
-    monkeypatch.setattr("main.generate_response", missing_key)
+    monkeypatch.setattr("routes.chat.generate_response", missing_key)
     response = client.post(
         "/api/ai/chat", headers=headers, json={"question": "Change the board."}
     )
@@ -246,7 +263,7 @@ def test_ai_chat_errors_do_not_mutate_board(client, monkeypatch):
     def provider_failure(*_args):
         raise OpenRouterRequestError("OpenRouter request failed with HTTP 402.")
 
-    monkeypatch.setattr("main.generate_response", provider_failure)
+    monkeypatch.setattr("routes.chat.generate_response", provider_failure)
     response = client.post(
         "/api/ai/chat", headers=headers, json={"question": "Change the board."}
     )
@@ -256,7 +273,7 @@ def test_ai_chat_errors_do_not_mutate_board(client, monkeypatch):
     def provider_timeout(*_args):
         raise OpenRouterTimeoutError("OpenRouter did not respond within 60 seconds.")
 
-    monkeypatch.setattr("main.generate_response", provider_timeout)
+    monkeypatch.setattr("routes.chat.generate_response", provider_timeout)
     response = client.post(
         "/api/ai/chat", headers=headers, json={"question": "Change the board."}
     )
