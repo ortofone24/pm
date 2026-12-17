@@ -51,7 +51,7 @@ export const KanbanCard = ({
       ref={setNodeRef}
       style={style}
       className={clsx(
-        "rounded-2xl border border-transparent bg-white px-4 py-4 shadow-[0_12px_24px_rgba(3,33,71,0.08)]",
+        "min-w-0 rounded-2xl border border-[var(--stroke)] bg-white p-4 shadow-[0_4px_12px_rgba(3,33,71,0.05)]",
         "transition-all duration-150",
         isDragging && "opacity-60 shadow-[0_18px_32px_rgba(3,33,71,0.16)]"
       )}
@@ -96,58 +96,66 @@ export const KanbanCard = ({
             </button>
           </div>
         </form>
-      ) : <div className="flex items-start justify-between gap-3">
-        <div>
+      ) : <div>
+        <div className="mb-3 flex items-center justify-between gap-2">
           <button
             ref={setActivatorNodeRef}
             type="button"
             {...attributes}
             {...listeners}
             aria-label={`Drag ${card.title}`}
-            className="mb-2 rounded border border-[var(--stroke)] px-2 py-1 text-xs text-[var(--gray-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
+            className="cursor-grab rounded-lg border border-[var(--stroke)] px-2 py-1 text-xs text-[var(--gray-text)] active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
           >
             Drag
           </button>
-          <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">
-            {card.title}
-          </h4>
-          <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">
-            {card.details}
-          </p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="rounded-lg p-2 text-[var(--gray-text)] transition hover:bg-[var(--surface)] hover:text-[var(--primary-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
+              aria-label={`Edit ${card.title}`}
+              title="Edit card"
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(card.id)}
+              className="rounded-lg p-2 text-[var(--gray-text)] transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
+              aria-label={`Delete ${card.title}`}
+              title="Delete card"
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
+                <path d="M10 10v6M14 10v6" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <div className="flex flex-col items-end">
-          <label className="sr-only" htmlFor={`move-${card.id}`}>
-            Move {card.title} to column
-          </label>
-          <select
-            id={`move-${card.id}`}
-            value={columnId}
-            onChange={(event) => onMove(card.id, event.target.value)}
-            className="mb-2 max-w-32 rounded border border-[var(--stroke)] bg-white px-2 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
+        <h4 className="break-words font-display text-base font-semibold text-[var(--navy-dark)]">
+          {card.title}
+        </h4>
+        <p className="mt-2 break-words text-sm leading-6 text-[var(--gray-text)]">
+          {card.details}
+        </p>
+        <label className="sr-only" htmlFor={`move-${card.id}`}>
+          Move {card.title} to column
+        </label>
+        <select
+          id={`move-${card.id}`}
+          value={columnId}
+          onChange={(event) => onMove(card.id, event.target.value)}
+          className="mt-4 w-full rounded-lg border border-[var(--stroke)] bg-[var(--surface)] px-2 py-2 text-xs text-[var(--navy-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-blue)]"
           >
-            {columns.map((column) => (
-              <option key={column.id} value={column.id}>
-                {column.title}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--primary-blue)] transition hover:border-[var(--stroke)]"
-            aria-label={`Edit ${card.title}`}
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(card.id)}
-            className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)]"
-            aria-label={`Delete ${card.title}`}
-          >
-            Remove
-          </button>
-        </div>
+          {columns.map((column) => (
+            <option key={column.id} value={column.id}>
+              {column.title}
+            </option>
+          ))}
+        </select>
       </div>}
     </article>
   );

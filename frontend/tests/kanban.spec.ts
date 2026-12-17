@@ -79,6 +79,54 @@ test("loads the kanban board", async ({ page }) => {
   expect(await health.json()).toEqual({ status: "ok" });
 });
 
+test("adapts the board layout to wide, medium and narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await signIn(page);
+  const board = page.getByRole("region", { name: "Kanban board" });
+  const columns = board.locator('[data-testid^="column-"]');
+  for (const [width, columnsPerRow] of [
+    [1920, 5], [1200, 4], [900, 3], [640, 2], [540, 1],
+    [320, 1], [640, 2], [900, 3], [1200, 4], [1920, 5],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    const dimensions = await board.evaluate((element) => ({
+      width: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth).toBe(dimensions.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const boxes = await columns.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+      })
+    );
+    for (let i = 0; i < boxes.length; i++) {
+      expect(boxes[i].width).toBeGreaterThanOrEqual(250);
+      expect(boxes[i].x + boxes[i].width).toBeLessThanOrEqual(width);
+      if (i % columnsPerRow === 0) {
+        expect(boxes[i].x).toBeCloseTo(boxes[0].x, 0);
+        if (i > 0) expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height);
+      } else {
+        expect(boxes[i].y).toBeCloseTo(boxes[i - 1].y, 0);
+        expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x);
+      }
+    }
+  }
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  const firstColumn = columns.first();
+  await firstColumn.getByRole("button", { name: "Add a card" }).click();
+  await firstColumn.getByLabel("Card title").fill("Mobile card");
+  await firstColumn.getByRole("button", { name: "Add card", exact: true }).click();
+  const card = firstColumn.locator('[data-testid^="card-"]').filter({ hasText: "Mobile card" });
+  await card.getByLabel("Move Mobile card to column").selectOption({ index: 1 });
+  const movedCard = columns.nth(1).locator('[data-testid^="card-"]').filter({ hasText: "Mobile card" });
+  await expect(movedCard).toBeVisible();
+  await movedCard.getByRole("button", { name: "Delete Mobile card" }).click();
+  await expect(movedCard).toHaveCount(0);
+});
+
 test("AI chat displays a controlled reply and applies its board update", async ({
   page,
 }) => {
@@ -180,9 +228,15 @@ test("adds a card to a column", async ({ page }) => {
     firstColumn.getByRole("heading", { name: "Edited card" })
   ).toBeVisible();
   await expect(firstColumn.getByText("Saved details")).toBeVisible();
+  await firstColumn.getByRole("button", { name: "Delete Edited card" }).click();
+  await expect(firstColumn.getByRole("heading", { name: "Edited card" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  await page.reload();
+  await expect(firstColumn.getByRole("heading", { name: "Edited card" })).toHaveCount(0);
 });
 
 test("keeps a moved card after signing out and in", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 1400 });
   await signIn(page);
   const card = page.getByTestId("column-col-backlog").getByTestId("card-card-1");
   const targetColumn = page.getByTestId("column-col-review");
@@ -191,6 +245,7 @@ test("keeps a moved card after signing out and in", async ({ page }) => {
   if (!cardBox || !columnBox) {
     throw new Error("Unable to resolve drag coordinates.");
   }
+  expect(columnBox.y).toBeGreaterThan(cardBox.y);
 
   await page.mouse.move(
     cardBox.x + cardBox.width / 2,
