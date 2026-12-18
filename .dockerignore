@@ -8,6 +8,8 @@
 frontend/.next
 frontend/out
 frontend/test-results
+frontend/coverage
 frontend/tests
 backend/tests
+backend/.coverage
 data

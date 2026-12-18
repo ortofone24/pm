@@ -2,9 +2,10 @@
 
 ## Approval gates
 
+- The completed MVP restrictions on one hardcoded user and one board are superseded by the approved account and private multi-board expansion. The existing demo account and board are migrated without discarding data.
 - Part 1 must be reviewed and approved before Part 2 begins.
 - The database schema in Part 5 must be reviewed and approved before Part 6 begins.
-- Keep the MVP local and simple: one Docker container, one board per user, and the specified hardcoded credentials and OpenRouter model.
+- Keep the app local and simple: one Docker container and the specified OpenRouter model.
 - Do not put the OpenRouter API key in frontend code or expose it in the built static files.
 - The backend-issued sign-in token uses `sessionStorage` and is cleared by sign-out or rejected after a backend restart. Board data is stored in SQLite and persists independently of the browser session.
 

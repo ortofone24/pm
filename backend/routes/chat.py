@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from ai import (
     AIChatRequest,
@@ -27,8 +27,9 @@ def ai_chat(
     chat_request: AIChatRequest,
     user_id: Annotated[int, Depends(authenticated_user)],
     database_path: Annotated[Path, Depends(get_database_path)],
+    board_id: Annotated[int | None, Header(alias="X-Board-Id")] = None,
 ) -> AIChatResponse:
-    board, _, revision = get_board(database_path, user_id)
+    board, _, revision = get_board(database_path, user_id, board_id)
     try:
         ai_response = generate_response(board, chat_request.question, chat_request.history)
         updated_board = None
@@ -36,7 +37,8 @@ def ai_chat(
         if ai_response.board_changes:
             updated_board = apply_board_changes(board, ai_response.board_changes)
             new_revision = save_board(
-                database_path, user_id, updated_board, importing=False, revision=revision
+                database_path, user_id, updated_board, importing=False, revision=revision,
+                board_id=board_id,
             )
     except OpenRouterConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

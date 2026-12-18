@@ -20,6 +20,27 @@ describe("AIChatSidebar", () => {
     sessionStorage.clear();
   });
 
+  it("keeps conversations separate for each board", async () => {
+    const user = userEvent.setup();
+    const props = {
+      token: "session-token", disabled: false, onBusyChange, onBoardUpdate,
+      onBoardConflict, onSessionExpired,
+    };
+    vi.mocked(api.sendAiChat).mockResolvedValue({
+      assistant_text: "First board answer", board: null, revision: null,
+    });
+    const first = render(<AIChatSidebar {...props} boardId={1} />);
+    await user.click(screen.getByRole("button", { name: "Open AI assistant" }));
+    await user.type(screen.getByLabelText("Message AI assistant"), "First board question");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("First board answer");
+    first.unmount();
+    render(<AIChatSidebar {...props} boardId={2} />);
+    await user.click(screen.getByRole("button", { name: "Open AI assistant" }));
+    expect(screen.queryByText("First board answer")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Message AI assistant")).toHaveValue("");
+  });
+
   it("sends the question and history, displays the reply, and applies the returned board", async () => {
     const user = userEvent.setup();
     const updatedBoard = structuredClone(initialData);
@@ -51,7 +72,8 @@ describe("AIChatSidebar", () => {
     expect(api.sendAiChat).toHaveBeenCalledWith(
       "session-token",
       "Rename the first column.",
-      []
+      [],
+      undefined
     );
     expect(onBoardUpdate).toHaveBeenCalledWith(updatedBoard, 3);
     expect(screen.getByLabelText("Message AI assistant")).toHaveValue("");
@@ -182,7 +204,8 @@ describe("AIChatSidebar", () => {
     expect(api.sendAiChat).toHaveBeenLastCalledWith(
       "session-token",
       "Keep this question.",
-      history
+      history,
+      undefined
     );
   });
 });

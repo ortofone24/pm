@@ -13,6 +13,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
     getBoard: vi.fn(),
     saveBoard: vi.fn(),
     importBoard: vi.fn(),
+    listBoards: vi.fn(),
   };
 });
 
@@ -27,6 +28,7 @@ describe("SignInGate", () => {
     revision = 0;
     vi.mocked(api.login).mockResolvedValue("server-token");
     vi.mocked(api.logout).mockResolvedValue();
+    vi.mocked(api.listBoards).mockResolvedValue([{ id: 1, name: "My board" }]);
     vi.mocked(api.getBoard).mockImplementation(async () => ({
       board: structuredClone(saved),
       import_available: false,
@@ -115,7 +117,7 @@ describe("SignInGate", () => {
     render(<SignInGate />);
     await signIn(user);
     expect(screen.getAllByLabelText("Column title")[0]).toHaveValue("Legacy board");
-    expect(api.importBoard).toHaveBeenCalledWith("server-token", legacy);
+    expect(api.importBoard).toHaveBeenCalledWith("server-token", legacy, 1);
     expect(sessionStorage.getItem("pm-kanban-board-v1")).toBeNull();
   });
 

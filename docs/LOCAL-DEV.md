@@ -22,7 +22,7 @@ The app is available at <http://127.0.0.1:8000/>. The health endpoint is <http:/
 
 Run one backend worker: authentication sessions are held in process memory.
 
-Sign in with username `user` and password `password`. The token lasts for the current tab session and expires after 12 hours, when the backend restarts, or when the user signs out. Board changes are saved in SQLite and survive sign-out, closing the tab, and restarting the container.
+Create an account from the sign-in screen. Existing installations retain the demo account (`user` / `password`); change its password before use. This default account is also created on a fresh database. The application is intended for local use, not exposure to an untrusted network. Tokens last for the current tab session and expire after 12 hours, when the backend restarts, or when the user signs out. Board changes are saved in SQLite and survive sign-out, closing the tab, and restarting the container.
 
 On first sign-in, a board saved by the old frontend in the same tab's `sessionStorage` is imported if the server board has not been changed. If it cannot be imported, the old tab data is kept and a message is shown. See [DATABASE.md](./DATABASE.md) for details.
 
@@ -35,7 +35,8 @@ npm run test:e2e
 
 The browser install is needed once per development environment.
 
-Run backend tests from `backend/` with `uv run pytest -q`.
+Run backend tests and the 80% statement coverage check from `backend/` with `uv run pytest -q --cov`.
+Run frontend tests and the same statement coverage check from `frontend/` with `npm run test:unit -- --coverage`.
 
 To run them against an already-started Docker app instead:
 

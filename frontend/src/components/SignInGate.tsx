@@ -6,8 +6,8 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import { BoardWorkspace } from "@/components/BoardWorkspace";
-import { ApiError, login, logout } from "@/lib/api";
+import { BoardsWorkspace } from "@/components/BoardsWorkspace";
+import { ApiError, login, logout, register } from "@/lib/api";
 
 const sessionKey = "pm-kanban-token";
 const sessionChangeEvent = "pm-kanban-session-change";
@@ -39,6 +39,7 @@ export const SignInGate = () => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [registering, setRegistering] = useState(false);
 
   const handleSessionExpired = useCallback(() => {
     updateSession(null);
@@ -49,7 +50,7 @@ export const SignInGate = () => {
     event.preventDefault();
     setBusy(true);
     try {
-      const newToken = await login(username, password);
+      const newToken = await (registering ? register(username, password) : login(username, password));
       updateSession(newToken);
       setPassword("");
       setError("");
@@ -72,7 +73,11 @@ export const SignInGate = () => {
     try {
       await logout(token);
       updateSession(null);
-      sessionStorage.removeItem("pm-ai-chat-v1");
+      for (const key of Object.keys(sessionStorage)) {
+        if (key === "pm-ai-chat-v1" || key.startsWith("pm-ai-chat-v1-")) {
+          sessionStorage.removeItem(key);
+        }
+      }
       setUsername("");
       setPassword("");
       setError("");
@@ -95,7 +100,7 @@ export const SignInGate = () => {
             {error}
           </p>
         )}
-        <BoardWorkspace
+        <BoardsWorkspace
           token={token}
           onTokenChanged={updateSession}
           onSessionExpired={handleSessionExpired}
@@ -116,7 +121,7 @@ export const SignInGate = () => {
           Kanban Studio
         </p>
         <h1 className="mt-4 font-display text-3xl font-semibold text-[var(--navy-dark)]">
-          Sign in to your board
+          {registering ? "Create your account" : "Sign in to your board"}
         </h1>
         <p className="mt-3 text-sm leading-6 text-[var(--gray-text)]">
           Enter your credentials to open your project workspace.
@@ -135,11 +140,18 @@ export const SignInGate = () => {
               name="username"
               type="text"
               autoComplete="username"
+              maxLength={50}
+              pattern={registering ? "[A-Za-z0-9_.\\-]+" : undefined}
               required
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               className="w-full rounded-xl border border-[var(--stroke)] bg-white px-4 py-3 text-sm text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
             />
+            {registering && (
+              <p className="mt-1 text-xs text-[var(--gray-text)]">
+                Use letters, numbers, underscores, hyphens, or periods.
+              </p>
+            )}
           </div>
 
           <div>
@@ -153,7 +165,9 @@ export const SignInGate = () => {
               id="password"
               name="password"
               type="password"
-              autoComplete="current-password"
+              autoComplete={registering ? "new-password" : "current-password"}
+              minLength={registering ? 8 : undefined}
+              maxLength={256}
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -172,13 +186,14 @@ export const SignInGate = () => {
             disabled={busy}
             className="w-full rounded-full bg-[var(--secondary-purple)] px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:opacity-50"
           >
-            Sign in
+            {registering ? "Create account" : "Sign in"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-[var(--gray-text)]">
-          Demo credentials: <code>user</code> / <code>password</code>
-        </p>
+        <button type="button" className="mt-6 w-full text-center text-sm text-[var(--primary-blue)]"
+          onClick={() => { setRegistering(!registering); setError(""); setPassword(""); }}>
+          {registering ? "Already have an account? Sign in" : "Create an account"}
+        </button>
       </section>
     </main>
   );

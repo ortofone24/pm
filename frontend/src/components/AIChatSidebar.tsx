@@ -34,9 +34,9 @@ const isStoredChat = (value: unknown): value is StoredChat =>
   typeof value.question === "string" &&
   value.question.length <= 2000;
 
-const loadChat = (): StoredChat => {
+const loadChat = (storageKey: string): StoredChat => {
   if (typeof window === "undefined") return { messages: [], question: "" };
-  const saved = sessionStorage.getItem(chatStorageKey);
+  const saved = sessionStorage.getItem(storageKey);
   if (!saved) return { messages: [], question: "" };
   try {
     const parsed: unknown = JSON.parse(saved);
@@ -49,12 +49,13 @@ const loadChat = (): StoredChat => {
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
   }
-  sessionStorage.removeItem(chatStorageKey);
+  sessionStorage.removeItem(storageKey);
   return { messages: [], question: "" };
 };
 
 type Props = {
   token: string;
+  boardId?: number;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
   onBoardUpdate: (board: BoardData, revision: number) => void;
@@ -64,6 +65,7 @@ type Props = {
 
 export const AIChatSidebar = ({
   token,
+  boardId,
   disabled,
   onBusyChange,
   onBoardUpdate,
@@ -71,17 +73,18 @@ export const AIChatSidebar = ({
   onSessionExpired,
 }: Props) => {
   const [open, setOpen] = useState(false);
-  const [chat, setChat] = useState(loadChat);
+  const storageKey = boardId === undefined ? chatStorageKey : `${chatStorageKey}-${boardId}`;
+  const [chat, setChat] = useState(() => loadChat(storageKey));
   const { messages, question } = chat;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     sessionStorage.setItem(
-      chatStorageKey,
+      storageKey,
       JSON.stringify({ messages: messages.slice(-20), question })
     );
-  }, [messages, question]);
+  }, [messages, question, storageKey]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -92,11 +95,11 @@ export const AIChatSidebar = ({
     onBusyChange(true);
     setError("");
     sessionStorage.setItem(
-      chatStorageKey,
+      storageKey,
       JSON.stringify({ messages: messages.slice(-20), question: currentQuestion })
     );
     try {
-      const response = await sendAiChat(token, currentQuestion, messages);
+      const response = await sendAiChat(token, currentQuestion, messages, boardId);
       const nextMessages: ConversationMessage[] = [
         ...messages,
         { role: "user" as const, content: currentQuestion },
@@ -104,7 +107,7 @@ export const AIChatSidebar = ({
       ].slice(-20);
       setChat({ messages: nextMessages, question: "" });
       sessionStorage.setItem(
-        chatStorageKey,
+        storageKey,
         JSON.stringify({ messages: nextMessages, question: "" })
       );
       if (response.board && response.revision !== null) {

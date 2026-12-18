@@ -11,9 +11,8 @@ This project is building a Project Management App. Key features:
 
 ## Limitations
 
-For the MVP, there will only be a user sign in (hardcoded to 'user' and 'password') but the database will support multiple users for future.
-
-For the MVP, there will only be 1 Kanban board per signed in user.
+Users can register, change their password, and manage multiple private boards.
+The legacy demo account is retained for existing installations.
 
 For the MVP, this will run locally (in a docker container)
 

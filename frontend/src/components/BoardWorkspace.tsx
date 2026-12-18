@@ -10,6 +10,8 @@ const legacyBoardKey = "pm-kanban-board-v1";
 
 type Props = {
   token: string;
+  boardId: number;
+  onBlockingChange: (blocked: boolean) => void;
   onTokenChanged: (token: string) => void;
   onSessionExpired: () => void;
   onSignOut: () => void;
@@ -18,6 +20,8 @@ type Props = {
 
 export const BoardWorkspace = ({
   token,
+  boardId,
+  onBlockingChange,
   onTokenChanged,
   onSessionExpired,
   onSignOut,
@@ -43,20 +47,24 @@ export const BoardWorkspace = ({
   const saving = useRef(false);
 
   useEffect(() => {
+    onBlockingChange((!board && !loadError) || saveStatus !== "saved" || aiBusy || signingOut);
+  }, [board, loadError, saveStatus, aiBusy, signingOut, onBlockingChange]);
+
+  useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        let result = await getBoard(tokenRef.current);
+        let result = await getBoard(tokenRef.current, boardId);
         if (active) setServerBoard(result.board);
         const legacy = sessionStorage.getItem(legacyBoardKey);
         if (legacy && result.import_available) {
           const previous: unknown = JSON.parse(legacy);
           try {
-            result = await importBoard(tokenRef.current, previous);
+            result = await importBoard(tokenRef.current, previous, boardId);
             sessionStorage.removeItem(legacyBoardKey);
           } catch (error) {
             if (!(error instanceof ApiError) || error.status !== 409) throw error;
-            result = await getBoard(tokenRef.current);
+            result = await getBoard(tokenRef.current, boardId);
             if (result.import_available) throw error;
             if (active) {
               setNotice(
@@ -90,7 +98,7 @@ export const BoardWorkspace = ({
     return () => {
       active = false;
     };
-  }, [onSessionExpired]);
+  }, [onSessionExpired, boardId]);
 
   useEffect(() => {
     if (saveStatus === "saved") return;
@@ -114,7 +122,8 @@ export const BoardWorkspace = ({
         const saved = await saveBoard(
           tokenRef.current,
           current,
-          serverRevision.current
+          serverRevision.current,
+          boardId
         );
         serverRevision.current = saved.revision;
       } catch (error) {
@@ -148,7 +157,7 @@ export const BoardWorkspace = ({
 
   const handleReload = async () => {
     try {
-      const result = await getBoard(tokenRef.current);
+      const result = await getBoard(tokenRef.current, boardId);
       pending.current = null;
       serverRevision.current = result.revision;
       setBoard(result.board);
@@ -163,7 +172,7 @@ export const BoardWorkspace = ({
 
   const handleAiConflict = async () => {
     try {
-      const result = await getBoard(tokenRef.current);
+      const result = await getBoard(tokenRef.current, boardId);
       serverRevision.current = result.revision;
       setBoard(result.board);
       setServerBoard(result.board);
@@ -183,7 +192,7 @@ export const BoardWorkspace = ({
     event.preventDefault();
     setReauthenticating(true);
     try {
-      const newToken = await login(username, password);
+      const newToken = await login(username, password, boardId);
       tokenRef.current = newToken;
       onTokenChanged(newToken);
       setPassword("");
@@ -286,6 +295,7 @@ export const BoardWorkspace = ({
       </div>
       <AIChatSidebar
         token={token}
+        boardId={boardId}
         disabled={saveStatus !== "saved"}
         onBusyChange={setAiBusy}
         onBoardUpdate={handleAiBoardUpdate}

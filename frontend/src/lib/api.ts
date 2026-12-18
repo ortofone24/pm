@@ -47,35 +47,66 @@ async function request<T>(
   return response.json() as Promise<T>;
 }
 
-export async function login(username: string, password: string): Promise<string> {
+export async function login(username: string, password: string, expectedBoardId?: number): Promise<string> {
   const result = await request<{ access_token: string }>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password, expected_board_id: expectedBoardId }),
+  });
+  return result.access_token;
+}
+
+export async function register(username: string, password: string): Promise<string> {
+  const result = await request<{ access_token: string }>("/api/auth/register", {
     method: "POST",
     body: JSON.stringify({ username, password }),
   });
   return result.access_token;
 }
 
+export const changePassword = (token: string, currentPassword: string, newPassword: string) =>
+  request<void>("/api/auth/password", {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  }, token);
+
+export type BoardSummary = { id: number; name: string };
+
+export const listBoards = (token: string) =>
+  request<BoardSummary[]>("/api/boards", {}, token);
+
+export const createBoard = (token: string, name: string) =>
+  request<BoardSummary>("/api/boards", { method: "POST", body: JSON.stringify({ name }) }, token);
+
+export const renameBoard = (token: string, id: number, name: string) =>
+  request<void>(`/api/boards/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }, token);
+
+export const deleteBoard = (token: string, id: number) =>
+  request<void>(`/api/boards/${id}`, { method: "DELETE" }, token);
+
+const boardHeaders = (id?: number): Record<string, string> =>
+  id === undefined ? {} : { "X-Board-Id": String(id) };
+
 export const logout = (token: string) =>
   request<void>("/api/auth/logout", { method: "POST" }, token);
 
-export const getBoard = (token: string) =>
-  request<BoardResponse>("/api/board", {}, token);
+export const getBoard = (token: string, id?: number) =>
+  request<BoardResponse>("/api/board", { headers: boardHeaders(id) }, token);
 
-export const saveBoard = (token: string, board: BoardData, revision: number) =>
+export const saveBoard = (token: string, board: BoardData, revision: number, id?: number) =>
   request<BoardResponse>(
     "/api/board",
     {
       method: "PUT",
       body: JSON.stringify(board),
-      headers: { "X-Board-Revision": String(revision) },
+      headers: { ...boardHeaders(id), "X-Board-Revision": String(revision) },
     },
     token
   );
 
-export const importBoard = (token: string, board: unknown) =>
+export const importBoard = (token: string, board: unknown, id?: number) =>
   request<BoardResponse>(
     "/api/board/import",
-    { method: "POST", body: JSON.stringify(board) },
+    { method: "POST", headers: boardHeaders(id), body: JSON.stringify(board) },
     token
   );
 
@@ -84,12 +115,14 @@ const maxHistoryMessages = 10;
 export const sendAiChat = (
   token: string,
   question: string,
-  history: ConversationMessage[]
+  history: ConversationMessage[],
+  id?: number
 ) =>
   request<AIChatResponse>(
     "/api/ai/chat",
     {
       method: "POST",
+      headers: boardHeaders(id),
       body: JSON.stringify({
         question,
         history: history.slice(-maxHistoryMessages),
